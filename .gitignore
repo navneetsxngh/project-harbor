@@ -11,6 +11,8 @@ node_modules/
 .next/
 out/
 coverage/
+next-env.d.ts
+*.tsbuildinfo
 
 # Supabase local files
 supabase/.temp/

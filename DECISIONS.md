@@ -98,6 +98,16 @@ Supabase can expose any table to the browser. Customers therefore cannot read th
 
 The Supabase `service_role` key skips every separation rule. Normal app requests never use it. It is used only by the seed script and for creating or inviting users, and only on the server. It is never sent to the browser and never stored in the repository.
 
+## Local setup (step 1, setup part)
+
+- **Pinned versions.** Every npm package has an exact version (`save-exact` in `.npmrc`) and `package-lock.json` is committed. The Supabase CLI is an npm dev dependency (3.6.0), so everyone gets the same CLI and the same Docker images. Postgres is version 17.
+- **TypeScript 5.9, not 7.** TypeScript 7 is the newest release, but Next.js support for it is not proven yet. 5.9 is the safe choice.
+- **Supabase services.** On: database, Auth, API and the local mail catcher (Mailpit). Off: Studio, Storage, Realtime, Edge Functions and the log collector. Nothing in the brief needs them, and fewer containers means a faster, lighter start.
+- **No automatic API access for new tables.** `auto_expose_new_tables` is off. Each table must be granted to the API roles on purpose, in a migration, next to its row-level security rules.
+- **Not using the CLI's "experimental stack".** The CLI offers a newer, faster local stack. It is marked experimental, so we use the standard one.
+- **`npm run up` is a Node script** (`scripts/up.mjs`) with no shell commands, so it runs the same on Windows, macOS and Linux. It checks Docker before starting and stops with a clear message if Docker is not running.
+- **`.env.local` is generated** by `npm run up` from the running local stack every time. It holds the server-only secret key, never with a `NEXT_PUBLIC_` prefix. `.env.example` lists the names with placeholder values.
+
 ## Scope
 
 - Must features are built first, in the order in PLAN.md.
