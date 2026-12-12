@@ -1,0 +1,105 @@
+# Decisions
+
+Every place where the scope was unclear, contradicted itself or could not be built as written, with what we decided and why. New decisions are added as the work goes on.
+
+## Seed data (F3)
+
+The figures below come from a script run on `seed_people.csv`.
+
+- **The same person.** Two rows are the same person when their first name, last name and company domain match, ignoring case and spaces. The file has 8,398 rows and 7,277 people. All 1,121 duplicates are pairs with one row from each vendor. We match on name and domain, not on email, because 139 of the pairs have no email on either row.
+- **Which copy wins.** We keep the row with the latest `updated_at`. In the 4 pairs where both rows have the same date, we keep the `vendor_a` row.
+- **Email case.** In 502 pairs the two copies have the same email, but one is in capitals. All 1,867 emails with capitals come from `vendor_b`. Emails are stored in lowercase and compared without regard to case.
+- **Do-not-contact.** If any copy of a person has `on_dnc` set to true, the person is treated as do-not-contact. No pair disagrees today, but the rule keeps us safe if one ever does.
+- **No email.** A person with no email on any copy is loaded but never shown in search. 6,406 people are searchable, and 554 of them are do-not-contact.
+- **Same name at different companies.** 2,110 names appear at more than one company. We treat them as different people, because nothing in the file proves they are the same person.
+- **The loader can be run again safely.** Each person gets a stable key from name and domain, so reloading the seed does not break records that companies have already opened.
+
+## Phone numbers (F3 vs 6.5)
+
+- F3 says opening a contact shows the mobile number, but rule 6.5 says mobile numbers are never shown to customers. Rule 6.5 wins, and mobile numbers are never shown.
+- 1,690 rows have a blank `phone_type`. They could be mobiles, so they are hidden too.
+- 77 numbers are marked `direct` for one person and `mobile` for another. If a number is mobile or has no type anywhere in the file, it is hidden everywhere. This hides 156 rows that would otherwise show as direct.
+- After these rules, 3,069 of the 6,406 searchable people have a direct number to show. For everyone else the app shows "No direct number available" rather than a blank.
+
+## Search (F3)
+
+- Short and long forms are matched with a small synonym list: "CFO", "Chief Financial Officer" and "Chief Financial Officer (CFO)" find each other, and so do "COO" and "Chief Operating Officer". The file has only 20 titles, so a list is enough.
+- A CFO search includes "Interim CFO". An interim CFO is a working CFO and is likely open to a new role, and the title is shown in the results, so the customer can skip them if they want.
+- "VP Finance", "Controller" and "Finance Manager" do not match a CFO search. They are different roles.
+- Results show a do-not-contact badge before a contact is opened, so the customer knows before paying for a record.
+
+## Contact details stay hidden (F3, 6.1, 6.2)
+
+Supabase can expose any table to the browser. Customers therefore cannot read the people table's contact columns at all. Search goes through a view that returns only name, title, company, location and the do-not-contact flag. Opening a contact goes through one server-side database function, which checks the plan and the daily cap, records the open and returns the details.
+
+## Records and usage (section 5 vs F4)
+
+- A record is counted once per company, ever. It is stored as one row per company and person, kept unique by the database, with the date of the first open.
+- "Records used this month" counts the first opens in the current calendar month. The month follows US Central time (America/Chicago).
+- Extra charges are $2 for each record above 50 in the month. The usage page is calculated from the same table the opens are written to, so it always matches what was actually opened.
+- The price, the records included, the price per extra record and the daily cap are stored in the database and read from there. None of them are written into the code.
+
+## Daily cap (section 5)
+
+- Only new opens count, meaning a company opening a person for the first time. Opening someone the company already opened is free and is never blocked by the cap.
+- The day follows US Central time (America/Chicago).
+- The cap check and the open happen in one database transaction with a lock, so parallel requests can never go past the cap.
+- Opens made by staff inside a customer account count toward the cap and toward that customer's records.
+- When the cap is reached, the customer sees a clear message and staff get one alert that day, sent through the staff alert connector.
+- If adding people to a campaign would pass the cap, nobody is opened, and the customer is told how many opens are left today. Do-not-contact people are not counted in this check, because they are never opened.
+
+## Plan and charges (F4)
+
+- The Owner can start or cancel the plan. Admins cannot. Starting the plan creates a $900 charge. The plan becomes active when staff mark that charge paid, and it stays active until the Owner cancels it.
+- New sign-ups start without an active plan. They can search but cannot open new contacts, which still meets the F1 goal of reaching a first search without help.
+- An active plan is needed only for new opens. Section 5 says reopening a person the company already opened is free, so reopening works with or without an active plan.
+- Charges move from Draft to Issued, then to Paid or Void. Customers never see drafts. A paid charge cannot be voided.
+- Payment links are test-mode placeholders, clearly marked, because no payment provider is chosen and nothing may cost money.
+
+## Campaigns (F5, 6.6)
+
+- Adding people the company has not opened yet first opens them, after a confirmation that shows how many records it will use. Otherwise a campaign could reach people without counting records or the cap.
+- Do-not-contact people go into the campaign as Blocked with the reason "Do not contact", so the customer can see why. They are never opened, charged for or emailed.
+- Every send checks the do-not-contact flag again. A person flagged after being added is marked Blocked at send time. Staff sends follow the same rule.
+- Each person can appear only once in a campaign, which the database enforces. A campaign is sent only once and cannot be edited after it is sent. Each recipient is marked as taken before sending, so a retry cannot send twice.
+- Campaign emails include a placeholder unsubscribe line. Real cold email would need proper unsubscribe handling, which is outside this test.
+
+## Connectors and test mode (6.4, F6)
+
+- Email sending, job boards, payments and staff alerts each sit behind their own connector with a test mode.
+- Live mode does not exist in this test. Switching a connector to live is refused, and the reason is shown on screen.
+- Every outgoing action stores the mode it ran in, so the screen always says "test mode" and never claims that something real happened. For example, a campaign recipient shows "Sent (test mode, not delivered)".
+- F6 says a job is "published to LinkedIn and shown as live". In test mode the job page shows "Published (test mode, not posted to LinkedIn)".
+
+## Sign-up, roles and staff (F1, section 3, 6.7)
+
+- Free mailbox domains are refused using a fixed list kept in one file. The brief says "and similar", so the list is written down rather than guessed at.
+- Each business email domain can hold only one company, which the database enforces. Someone signing up with a domain that is already taken is told to ask their company's Owner for an invite.
+- Email addresses must be confirmed before use. Confirmation emails go to the local mail catcher, so nothing real is sent.
+- Invites are limited to the company's own email domain.
+- Our own staff email domain cannot be used to sign up as a customer.
+- A user is either staff or a member of one company, never both, and the database enforces this. The first Staff admin is created by the seed.
+- Owner, Admin and Recruiter can create jobs. Hiring managers can only view requests and jobs. Admins can see usage and charges but cannot start or cancel the plan.
+- Staff can work inside any customer's account, but customer data is still separated in the database. Staff access is granted by database rules that check staff membership. Every staff action is written to the log with the company it affected, and the customer can see that it was staff and who.
+
+## Activity log (F8)
+
+- The log is written from the start, as part of step 1.
+- The database itself blocks editing or deleting log rows, through table permissions and a trigger, so it does not rely on app code.
+- Each log row is marked as visible or not visible to the customer. Staff internal notes and anything about them are never shown to the customer.
+
+## Login and passwords (6.3, section 7)
+
+- Sign-in uses Supabase Auth, which is the managed login provider. The browser sends the password straight to Supabase Auth. Our code never receives, hashes or stores a password, and none of our tables has a password column.
+- When running locally, Supabase Auth keeps its password hashes in its own `auth` schema inside the same PostgreSQL container. We do not own or touch those tables. In production the same service runs as a managed provider.
+- Section 7 says the production login provider is not decided, so all login code sits in one small module that can be swapped later.
+
+## The service_role key
+
+The Supabase `service_role` key skips every separation rule. Normal app requests never use it. It is used only by the seed script and for creating or inviting users, and only on the server. It is never sent to the browser and never stored in the repository.
+
+## Scope
+
+- Must features are built first, in the order in PLAN.md.
+- After all Musts work, the order is F6 Jobs, then F9 Reports, F10 Referrals and F11 Public API, if time allows.
+- Tech: Next.js and TypeScript with local Supabase (PostgreSQL). It starts with one command, `npm run up`.
