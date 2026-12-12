@@ -13,8 +13,9 @@ Next.js and TypeScript with local Supabase (PostgreSQL, Auth and a local mail ca
 | # | Step | Done when | Hours |
 |---|---|---|---|
 | 0 | Planning and documents | Documents committed, no app code | 1.5 |
-| 1 | Schema, customer separation, activity log, `service_role` rule | Tests prove that one customer cannot read or change another's data, even in the database directly, and that the log cannot be edited or deleted | 3.0 |
+| 1 | Schema, customer separation, activity log, `service_role` rule | Tests prove that one customer cannot read or change another's data, even in the database directly, and that the log cannot be edited or deleted | 1.0 |
 | 2 | Sign-up, sign-in and roles | Free domains refused, one company per domain, invites only on the company domain, staff created only by a Staff admin, roles checked on the server | 2.0 |
+| 2b | UI design in pen.dev | The look, the basic parts and the key screens are designed in `design/harbor.pen` and approved before more screens are built. The 2 hours come from step 1, which finished early | 2.0 |
 | 3 | Seed loader and search | Duplicates merged, people without email hidden, CFO and COO synonyms, no mobile numbers, under 2 seconds | 1.5 |
 | 4 | Opening contacts, daily cap, usage | One record per company and person ever, the cap holds under parallel requests, usage matches the opens | 2.0 |
 | 5 | Plan and charges | Plan active once the $900 charge is paid, drafts hidden from customers, prices from the database | 1.0 |
@@ -37,7 +38,8 @@ In this order: F6 Jobs, F9 Reports, F10 Referrals, F11 Public API. There are no 
 - **Live connectors.** Nothing real may leave the machine. Every connector runs in test mode and refuses to switch to live.
 - **A real payment provider.** It is undecided and would cost money, so payment links are test placeholders.
 - **Automatic invoicing.** Staff issue charges by hand.
-- **Mobile numbers** (rule 6.5), **real unsubscribe handling** and **visual polish.**
+- **Mobile numbers** (rule 6.5) and **real unsubscribe handling.**
+- **Polish beyond the approved design.** The look is designed once in pen.dev (step 2b), and each later step builds its screens to that design. There are no separate polish passes.
 
 ## If we fall behind
 

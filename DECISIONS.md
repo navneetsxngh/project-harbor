@@ -110,6 +110,17 @@ The figures below come from a script run on `seed_people.csv`.
 - **One end-to-end path in Playwright:** sign up, confirm, land on home as Owner, invite someone, change their role. The sign-up part runs on both addresses. It uses the installed Google Chrome, so no browser download is needed.
 - **Tests and seeded data share one local database.** A few existing checks counted "staff see every row" against a fixed number. They now compare against the real row count, read as the table owner, so the seeded accounts do not break them. The meaning is the same: staff and `service_role` see every row. One append-only check read the whole log; it now reads only its own test company's rows, which is what it was checking.
 
+## UI design (step 2b)
+
+- **Designs live in `design/harbor.pen`** (pen.dev) and are approved before the screens are built. Code follows the design's colours, type and parts.
+- **A work tool, not a landing page.** Dense tables, one primary action per screen, a dark left rail for navigation on desktop and a top bar on phones. Search results become cards on phones.
+- **Look.** Cool grey background, deep ink text, one teal for actions. Fonts: Bricolage Grotesque for headings, IBM Plex Sans for text, IBM Plex Mono for numbers and record counts. A 4-point spacing scale, 40 px controls on desktop and 44 px on phones. Secondary text is at least 6:1 contrast on white.
+- **The test mode band is the one loud element**, yellow with hazard stripes, on every screen. Nothing on any screen says something was really sent: sent emails read "Sent · test mode, not delivered".
+- **Status colour always comes with words and an icon** (Do not contact, Blocked · Do not contact, Failed, Opened), so colour is never the only signal.
+- **Records left is shown in the rail** for the Owner and Admins only. Recruiters and Hiring managers cannot see usage, so they do not get the meter.
+- **Search never shows contact details or phone numbers.** A Do-not-contact person can still be opened, but is marked in the results before anyone pays for the record.
+- **Only features from the plan appear** (no Jobs, Reports, Referrals or API screens), and every person and company is made up.
+
 ## Activity log (F8)
 
 - The log is written from the start, as part of step 1.
