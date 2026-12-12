@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // One command for a fresh clone: `npm run up`.
 // 1. install dependencies  2. check Docker  3. start local Supabase
-// 4. apply migrations      5. write .env.local  6. start the Next.js app
+// 4. apply migrations      5. write .env.local  6. seed test accounts
+// 7. start the Next.js app
 //
 // Uses only Node built-ins (it runs before dependencies are installed) and
 // never goes through a shell, so it behaves the same on Windows, macOS and Linux.
@@ -101,6 +102,8 @@ const env = [
   "# Safe for the browser.",
   `NEXT_PUBLIC_SUPABASE_URL=${pick("API_URL")}`,
   `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${pick("PUBLISHABLE_KEY", "ANON_KEY")}`,
+  "# Local mail catcher (Mailpit). Confirmation emails land here; nothing real is sent.",
+  `NEXT_PUBLIC_MAIL_CATCHER_URL=${pick("MAILPIT_URL", "INBUCKET_URL")}`,
   "",
   "# SERVER ONLY. Skips every row-level security rule. Used only by the seed",
   "# script and for creating or inviting users. Never prefix with NEXT_PUBLIC_.",
@@ -113,7 +116,13 @@ const env = [
 writeFileSync(path.join(root, ".env.local"), env.join("\n"));
 console.log("Wrote .env.local");
 
-// --- 6. Start the app ------------------------------------------------------
+// --- 6. Test accounts -------------------------------------------------------
+step("Seeding test accounts (safe to run again)");
+if (run([path.join(root, "scripts", "seed-accounts.mjs")]).status !== 0) {
+  fail("Seeding test accounts failed. See the output above.");
+}
+
+// --- 7. Start the app ------------------------------------------------------
 step("Starting the app on http://localhost:3000 (Ctrl+C to stop the app; `npm run db:stop` stops Supabase)");
 const app = spawn(node, [nextCli, "dev"], { cwd: root, stdio: "inherit" });
 for (const signal of ["SIGINT", "SIGTERM"]) {

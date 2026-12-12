@@ -79,7 +79,7 @@ The figures below come from a script run on `seed_people.csv`.
 
 ## Sign-up, roles and staff (F1, section 3, 6.7)
 
-- Free mailbox domains are refused using a fixed list kept in one file. The brief says "and similar", so the list is written down rather than guessed at.
+- Free mailbox domains are refused using a fixed list kept in one place: the `private.free_email_domains` table, filled by a migration. The brief says "and similar", so the list is written down rather than guessed at. The sign-up hook, the form's pre-check and the confirm step all read the same list.
 - Each business email domain can hold only one company, which the database enforces. Someone signing up with a domain that is already taken is told to ask their company's Owner for an invite.
 - Email addresses must be confirmed before use. Confirmation emails go to the local mail catcher, so nothing real is sent.
 - Invites are limited to the company's own email domain.
@@ -88,6 +88,27 @@ The figures below come from a script run on `seed_people.csv`.
 - Owner, Admin and Recruiter can create jobs. Hiring managers can only view requests and jobs. Admins can see usage and charges but cannot start or cancel the plan.
 - Recruiters cannot see usage or charges. Only the Owner and Admins can.
 - Staff can work inside any customer's account, but customer data is still separated in the database. Staff access is granted by database rules that check staff membership. Every staff action is written to the log with the company it affected, and the customer can see that it was staff and who.
+
+## Sign-up, invites and roles: how it is built (step 2)
+
+- **The rules hold in the database, not only in the forms.** People can call Supabase Auth directly. A `before_user_created` Auth hook (`hooks.before_user_created`) refuses free mail domains, the staff domain without a staff invite, and a domain that already has a company without an invite for that exact email. A trigger on `auth.users` runs when the email is confirmed, checks the rules again, then creates the company or joins the invite.
+- **The company is created at confirmation, not at sign-up.** An unconfirmed sign-up does not reserve a domain. If two people on a new domain both sign up, the first to confirm becomes Owner. The database allows one company per domain, and confirmations on the same domain go one at a time.
+- **Role and company never come from what the person sends.** Only the display name and company name are read from the sign-up form. A role or staff flag in the sign-up data is ignored.
+- **Someone who confirmed but has no company** (the domain was taken in the meantime, or their invite was revoked) can still sign in. Their home page says why. If an Owner or Admin invites that email later, they accept the invite on their home page and join with the invited role. An Owner can invite an email that already has a login, as long as it has no company.
+- **Invites send no email in test mode.** After inviting, the team page shows a sign-up link with the email filled in, and says clearly that no email was sent. The Owner copies it and sends it themselves. In step 6, invites will go out through the email connector, still in test mode.
+- **Owner and Admin can invite and change roles.** Invites are limited to the company's own domain. Nobody can be invited as Owner or made Owner, so each company has exactly one Owner. Nobody can change their own role, and an Admin cannot change the Owner's role. Transferring ownership and removing members are not built.
+- **Staff.** Only a Staff admin invites staff and changes staff roles. Staff invites only work for the staff domain, `harbor-staff.test`, which is stored in `private.auth_settings`. A Staff admin cannot change their own role. Customers can never become staff: the staff domain is refused at sign-up without a staff invite, and only a Staff admin can create one.
+- **Invites do not expire.** A pending invite stays open until it is accepted or revoked. There is one pending invite per email at a time.
+- **A member cannot move their login to another email domain.** Changing the login email to a different domain is refused in the database. Without this, someone could join and then switch to a Gmail address.
+- **Everything is logged by the database.** Company created, member joined, invite created and revoked, and role changed are logged for the company and shown to its Owner and Admins. Staff joined, staff invites and staff role changes are logged for staff only. The person who joined is recorded as the actor, even though nobody is signed in yet at confirmation.
+- **No `service_role` in this step.** Invites are database rows created by the signed-in Owner or Admin, so creating or inviting users does not need the key yet.
+- **Test accounts.** `npm run up` seeds one account per role: Acme Corp (`acme.test`) with Owner, Admin, Recruiter and Hiring manager; Globex Ltd (`globex.test`) with Owner and Recruiter, to check separation; and a Staff admin and an Operator on `harbor-staff.test`. They all share one password, written in README.md. The password only works on the local test stack, so it is not a secret. The seed uses the local database URL, not `service_role`. It adds invites and then confirmed users, so the accounts go through the same confirm step as a real sign-up. Running it again is safe.
+- **Local Auth settings.** Email confirmation is on, and the minimum password length is 8. Email, sign-up and verification rate limits are raised for the local stack only, so the tests and manual testing do not trip them. Every email goes to the local mail catcher (Mailpit).
+- **Both local addresses work; the README uses `localhost`.** The Next.js dev server only trusts `localhost`, so `127.0.0.1` is allowed in `next.config.ts`. The confirmation redirect stays on whichever address the browser used, because the session cookie belongs to that host. Supabase's site URL is `localhost`, and both addresses are on its redirect list.
+- **A password can never end up in a URL.** The sign-in and sign-up fields have no `name`, the forms use POST, and the button stays disabled until the page is interactive. If the page's scripts never run, nothing is submitted. A Playwright test checks this with JavaScript turned off.
+- **Forms keep what people typed.** A refused invite keeps the email and role. After a role change, the dropdown shows the saved role, so a second click cannot apply a stale one.
+- **One end-to-end path in Playwright:** sign up, confirm, land on home as Owner, invite someone, change their role. The sign-up part runs on both addresses. It uses the installed Google Chrome, so no browser download is needed.
+- **Tests and seeded data share one local database.** A few existing checks counted "staff see every row" against a fixed number. They now compare against the real row count, read as the table owner, so the seeded accounts do not break them. The meaning is the same: staff and `service_role` see every row. One append-only check read the whole log; it now reads only its own test company's rows, which is what it was checking.
 
 ## Activity log (F8)
 

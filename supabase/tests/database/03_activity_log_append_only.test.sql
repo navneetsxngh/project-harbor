@@ -72,7 +72,7 @@ select lives_ok(
   'new log rows can still be added'
 );
 select results_eq(
-  $q$select action from public.activity_log order by id$q$,
+  $q$select action from public.activity_log where company_id = '00000000-0000-0000-0000-00000000000a' order by id$q$,
   $$values ('test.original'::text), ('test.appended'::text)$$,
   'original log row is unchanged'
 );

@@ -11,6 +11,15 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true);
   perform set_config('role', 'authenticated', true);
 end $$;
+-- Total rows in a table as the table owner (no row-level security). Staff and
+-- service_role must see every row, and the local database may also hold the
+-- seeded test accounts, so "every row" is the real total, not a fixed number.
+create function tests.total(p_table regclass) returns int language plpgsql security definer set search_path = '' as $$
+declare n int;
+begin
+  execute format('select count(*) from %s', p_table) into n;
+  return n;
+end $$;
 grant execute on all functions in schema tests to authenticated;
 
 insert into public.companies (id, name, domain) values
@@ -139,7 +148,7 @@ select is((select count(*)::int from public.activity_log where action = 'company
 reset role;
 
 select tests.login('c0000000-0000-0000-0000-000000000002');
-select is((select count(*)::int from public.activity_log), 5, 'staff see every change log row');
+select is((select count(*)::int from public.activity_log), tests.total('public.activity_log'), 'staff see every change log row');
 reset role;
 
 select * from finish();

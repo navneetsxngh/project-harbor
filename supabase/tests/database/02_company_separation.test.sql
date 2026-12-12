@@ -27,6 +27,16 @@ begin
   perform set_config('role', 'service_role', true);
 end $$;
 
+-- Total rows in a table as the table owner (no row-level security). Staff and
+-- service_role must see every row, and the local database may also hold the
+-- seeded test accounts, so "every row" is the real total, not a fixed number.
+create function tests.total(p_table regclass) returns int language plpgsql security definer set search_path = '' as $$
+declare n int;
+begin
+  execute format('select count(*) from %s', p_table) into n;
+  return n;
+end $$;
+
 grant execute on all functions in schema tests to anon, authenticated, service_role;
 
 -- Fixtures (inserted as the table owner) -------------------------------------
@@ -184,13 +194,13 @@ declare
 begin
   perform tests.login(p_user);
 
-  return next is((select count(*)::int from public.companies), 2, p_label || ': sees every company');
-  return next is((select count(*)::int from public.profiles), 10, p_label || ': sees every profile');
-  return next is((select count(*)::int from public.people), 3, p_label || ': sees every person');
+  return next is((select count(*)::int from public.companies), tests.total('public.companies'), p_label || ': sees every company');
+  return next is((select count(*)::int from public.profiles), tests.total('public.profiles'), p_label || ': sees every profile');
+  return next is((select count(*)::int from public.people), tests.total('public.people'), p_label || ': sees every person');
   return next throws_ok('select person_key from public.people', '42501', null, p_label || ': cannot read person_key');
   return next throws_ok('select company_domain from public.people', '42501', null, p_label || ': cannot read company_domain');
-  return next is((select count(*)::int from public.contact_opens), 2, p_label || ': sees every company opens');
-  return next is((select count(*)::int from public.activity_log), 4, p_label || ': sees every log row');
+  return next is((select count(*)::int from public.contact_opens), tests.total('public.contact_opens'), p_label || ': sees every company opens');
+  return next is((select count(*)::int from public.activity_log), tests.total('public.activity_log'), p_label || ': sees every log row');
   return next throws_ok('select email from private.contacts', '42501', null, p_label || ': cannot read private.contacts directly');
   return next throws_ok(format('insert into public.contact_opens (company_id, person_id, opened_by) values (%L, %L, %L)',
       '00000000-0000-0000-0000-00000000000a', 'd0000000-0000-0000-0000-000000000002', p_user),
@@ -256,7 +266,7 @@ reset role;
 -- service_role key: skips row-level security, but still has no way into private
 -- and cannot forge opens or log rows. 6 assertions --------------------------------
 select tests.login_service_role();
-select is((select count(*)::int from public.companies), 2, 'service_role: can read companies (it skips row-level security)');
+select is((select count(*)::int from public.companies), tests.total('public.companies'), 'service_role: can read companies (it skips row-level security)');
 select throws_ok('select person_key, company_domain from public.people', '42501', null, 'service_role: cannot read person_key or company_domain');
 select throws_ok('select email from private.contacts', '42501', null, 'service_role: cannot read private.contacts');
 select throws_ok('update private.contacts set email = null', '42501', null, 'service_role: cannot change private.contacts');

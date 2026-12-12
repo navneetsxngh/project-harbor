@@ -1,7 +1,6 @@
-export default function HomePage() {
-  return (
-    <main className="home">
-      <h1>Project Harbor</h1>
-    </main>
-  );
+import { redirect } from "next/navigation";
+import { getAccess } from "@/lib/auth/session";
+
+export default async function IndexPage() {
+  redirect((await getAccess()).kind === "signed_out" ? "/sign-in" : "/home");
 }
