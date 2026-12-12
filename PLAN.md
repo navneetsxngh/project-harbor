@@ -46,7 +46,7 @@ We cut staff console polish first, then the end-to-end tests down to one path. W
 ## Risks
 
 1. **Separation leaking through Supabase's automatic API.** Table access is locked down, and tests try direct access as every role.
-2. **The `service_role` key skips every separation rule.** Only the seed script and creating or inviting users use it, on the server. Every review checks for other uses.
+2. **The `service_role` key skips every separation rule.** Only creating or inviting users uses it, on the server. The seed script uses the local database URL. Every review checks for other uses.
 3. **Parallel requests passing the daily cap.** The check and the open run in one locked transaction, and a test fires parallel opens at 199.
 4. **Usage drifting from the real opens.** Usage counts from the same table the opens are written to.
 5. **A retry sending twice.** Recipients are unique per campaign and claimed before sending.

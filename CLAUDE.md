@@ -21,9 +21,9 @@ Read `PLAN.md` and `DECISIONS.md` before starting any work. The brief is in `Pro
 
 - **No secrets in the repository.** Keys and passwords go in `.env` files, which git ignores. Only `.env.example`, with placeholder values, is committed.
 - **Customer data is separated in the database** with row-level security. Every table that holds customer data has row-level security turned on and is covered by a test that proves one customer cannot read or change another's data.
-- **The `service_role` key skips every separation rule.** Normal app requests must never use it. Only the seed script and creating or inviting users may use it, and only on the server. Never send it to the browser.
+- **The `service_role` key skips every separation rule.** Normal app requests must never use it. Only creating or inviting users may use it, and only on the server. Never send it to the browser. The seed script uses the local database URL instead, and only for seeding.
 - **Permissions are checked on the server** and in the database. Hiding a button is not a permission check.
-- **Customers never read contact details directly.** Search uses the safe view. Opening a contact goes through the open-contact database function only.
+- **Customers never read contact details directly.** Email and phone live in `private.contacts`, which no app role can reach. Search reads `public.people`, where the app roles can only read the columns search needs (not `person_key` or `company_domain`, which would give the email away). Never add a view to work around this. Opening a contact goes through the open-contact database function only.
 - **Mobile numbers are never shown to customers.** This includes any number that is mobile or has no type anywhere in the seed file. Show "No direct number available" when there is no number to show.
 - **Do-not-contact people never receive outreach,** from customers or staff. In a campaign they show as Blocked with the reason, and they are never opened, charged for or emailed. The flag is checked again at send time.
 - **Only new opens need an active plan.** Reopening a person the company already opened is always free and always allowed.

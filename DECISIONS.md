@@ -30,7 +30,11 @@ The figures below come from a script run on `seed_people.csv`.
 
 ## Contact details stay hidden (F3, 6.1, 6.2)
 
-Supabase can expose any table to the browser. Customers therefore cannot read the people table's contact columns at all. Search goes through a view that returns only name, title, company, location and the do-not-contact flag. Opening a contact goes through one server-side database function, which checks the plan and the daily cap, records the open and returns the details.
+- **Email and phone live in their own table, `private.contacts`, in a schema customers cannot reach at all.** The client roles (`anon`, `authenticated`) and the `service_role` key have no access to the `private` schema. We do not rely on a view to hide them: in Supabase a view skips row-level security by default, so one mistake in a view would leak every email.
+- `public.people` holds no email or phone. Search reads it directly, under row-level security. There is no search view.
+- **The app can read only the columns search needs** from `people`: id, name, title, company name, city, state, do-not-contact and "has an email". Every email in the file is first.last@domain, so `person_key` (name and domain) and `company_domain` would give the email away without opening the contact. They are not granted to any app role, including `service_role`. A column added later stays unreadable until a migration grants it, and a test checks the exact list.
+- Known limit: the company name is shown in results (F3 asks for it), and someone could guess the domain from it. The exact domain is never shown.
+- Only the open-contact function reads `private.contacts`. It checks the plan and the daily cap, records the open and returns the details. (Built in step 4.)
 
 ## Records and usage (section 5 vs F4)
 
@@ -44,6 +48,7 @@ Supabase can expose any table to the browser. Customers therefore cannot read th
 - Only new opens count, meaning a company opening a person for the first time. Opening someone the company already opened is free and is never blocked by the cap.
 - The day follows US Central time (America/Chicago).
 - The cap check and the open happen in one database transaction with a lock, so parallel requests can never go past the cap.
+- **The cap counts every company together, but row-level security shows each company only its own opens.** So the cap is not counted through the customer's view of the data. One function in the `private` schema (not `public`, so it is not reachable from the API) locks a row for the day in a private daily-count table, checks the count against the cap from `settings`, and adds to it. The customer-facing open-contact function calls it. (Built in step 4.)
 - Opens made by staff inside a customer account count toward the cap and toward that customer's records.
 - When the cap is reached, the customer sees a clear message and staff get one alert that day, sent through the staff alert connector.
 - If adding people to a campaign would pass the cap, nobody is opened, and the customer is told how many opens are left today. Do-not-contact people are not counted in this check, because they are never opened.
@@ -69,6 +74,7 @@ Supabase can expose any table to the browser. Customers therefore cannot read th
 - Email sending, job boards, payments and staff alerts each sit behind their own connector with a test mode.
 - Live mode does not exist in this test. Switching a connector to live is refused, and the reason is shown on screen.
 - Every outgoing action stores the mode it ran in, so the screen always says "test mode" and never claims that something real happened. For example, a campaign recipient shows "Sent (test mode, not delivered)".
+- Staff alerts and connector outbox rows are hidden from customers. The one exception is a company's own campaign emails, which that company can see.
 - F6 says a job is "published to LinkedIn and shown as live". In test mode the job page shows "Published (test mode, not posted to LinkedIn)".
 
 ## Sign-up, roles and staff (F1, section 3, 6.7)
@@ -80,6 +86,7 @@ Supabase can expose any table to the browser. Customers therefore cannot read th
 - Our own staff email domain cannot be used to sign up as a customer.
 - A user is either staff or a member of one company, never both, and the database enforces this. The first Staff admin is created by the seed.
 - Owner, Admin and Recruiter can create jobs. Hiring managers can only view requests and jobs. Admins can see usage and charges but cannot start or cancel the plan.
+- Recruiters cannot see usage or charges. Only the Owner and Admins can.
 - Staff can work inside any customer's account, but customer data is still separated in the database. Staff access is granted by database rules that check staff membership. Every staff action is written to the log with the company it affected, and the customer can see that it was staff and who.
 
 ## Activity log (F8)
@@ -87,6 +94,21 @@ Supabase can expose any table to the browser. Customers therefore cannot read th
 - The log is written from the start, as part of step 1.
 - The database itself blocks editing or deleting log rows, through table permissions and a trigger, so it does not rely on app code.
 - Each log row is marked as visible or not visible to the customer. Staff internal notes and anything about them are never shown to the customer.
+- Inside a company, the Owner and Admins can read the company's visible log rows. Recruiters and Hiring managers cannot. Staff can read every row.
+- Nobody can update, delete or truncate log rows: not customers, not staff, not the `service_role` key (no table permission), and not even the database owner (a trigger refuses it).
+- **Changes are logged by the database, not the app**, so no code path can skip them. Triggers log settings changes (staff only, changed values old and new) and company renames (visible to the customer, old and new name). The actor comes from the login token; a change with no signed-in user is logged as "database". Saving without a change writes nothing.
+- Log rows are written by one function, `private.write_activity_log`, which no app role can call. `actor_id` has no foreign key, because a cascade would have to change log rows.
+- Settings have no "updated at" column. The log is their history.
+
+## Database layout (step 1)
+
+- **Three schemas.** `public` holds the tables the app reads, all with row-level security on. `rls` holds the small helper functions the security rules use ("which company is this user in", "is this user staff", "does this user have one of these roles"); the API does not expose it. `private` holds contact details and, later, privileged functions such as the cap; no client role and not the `service_role` key can use it.
+- **Who you are comes only from the login token.** The helpers look up `auth.uid()` in `profiles`. Nothing the browser sends decides the company or the role.
+- **A user is a company member or staff, never both.** One row in `profiles` per user, with a check that exactly one of "company and company role" or "staff role" is set.
+- **Customers write nothing directly** in the core tables except their own company name (Owner, Admin) and their own display name. Everything else goes through database functions added in later steps. A user cannot change their own role or company.
+- **`service_role` gets only what it needs.** For now it can read the public tables (and only the search columns of `people`). It gets more only when a later step needs it (creating or inviting users), and never access to `private`.
+- **The seed script connects with the local database URL**, not the `service_role` key, and only for seeding. That is the only way to load `private.contacts`, since no API role can reach it.
+- **Settings are one typed row** (price, records included, price per extra record, daily cap), with checks that every value is positive. Everyone signed in can read it; only a Staff admin can change it.
 
 ## Login and passwords (6.3, section 7)
 
@@ -96,7 +118,7 @@ Supabase can expose any table to the browser. Customers therefore cannot read th
 
 ## The service_role key
 
-The Supabase `service_role` key skips every separation rule. Normal app requests never use it. It is used only by the seed script and for creating or inviting users, and only on the server. It is never sent to the browser and never stored in the repository.
+The Supabase `service_role` key skips every separation rule. Normal app requests never use it. It is used only for creating or inviting users, and only on the server. It is never sent to the browser and never stored in the repository. The seed script does not use it; it connects with the local database URL, only for seeding.
 
 ## Local setup (step 1, setup part)
 
