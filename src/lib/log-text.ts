@@ -29,9 +29,21 @@ export function describeLog(action: string, details: Details): string {
       return `Revoked the staff invite for ${email}`;
     case "staff.role_changed":
       return `Changed ${email} from ${oldRole} to ${newRole}`;
+    case "contact.opened": {
+      const title = typeof details.title === "string" && details.title ? `, ${details.title}` : "";
+      return `Opened the contact for ${String(details.name ?? "a person")}${title}`;
+    }
+    case "plan.status_changed":
+      return `Plan changed from ${planLabel(details.old?.plan_status)} to ${planLabel(details.new?.plan_status)}`;
+    case "daily_cap.reached":
+      return `Daily cap reached: ${String(details.opened_today ?? "")} new contacts opened today (cap ${String(details.cap ?? "")})`;
     default:
       return action;
   }
+}
+
+function planLabel(v: unknown): string {
+  return v === "active" ? "active" : v === "none" ? "no plan" : String(v ?? "");
 }
 
 export function formatWhen(iso: string): string {

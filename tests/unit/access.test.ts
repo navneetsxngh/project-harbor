@@ -6,6 +6,7 @@ import {
   type Access,
   canChangeRole,
   canEnter,
+  canOpenContacts,
   invitableRoles,
 } from "@/lib/auth/access";
 
@@ -47,6 +48,25 @@ describe("canEnter", () => {
     }
     for (const a of [hiringManager, noAccess, signedOut]) {
       expect(canEnter(a, "search")).toBe(false);
+    }
+  });
+});
+
+describe("usage and opening contacts (step 4)", () => {
+  it("opens the usage page to Owner and Admin only", () => {
+    expect(canEnter(owner, "usage")).toBe(true);
+    expect(canEnter(admin, "usage")).toBe(true);
+    for (const a of [recruiter, hiringManager, staffAdmin, operator, noAccess, signedOut]) {
+      expect(canEnter(a, "usage")).toBe(false);
+    }
+  });
+
+  it("lets Owner, Admin, Recruiter and staff open contacts, never a Hiring manager", () => {
+    for (const a of [owner, admin, recruiter, staffAdmin, operator]) {
+      expect(canOpenContacts(a)).toBe(true);
+    }
+    for (const a of [hiringManager, noAccess, signedOut]) {
+      expect(canOpenContacts(a)).toBe(false);
     }
   });
 });

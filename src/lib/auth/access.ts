@@ -15,7 +15,7 @@ export type Access =
   | { kind: "member"; userId: string; email: string; fullName: string | null; companyId: string; companyName: string; role: CompanyRole }
   | { kind: "staff"; userId: string; email: string; fullName: string | null; role: StaffRole };
 
-export type Area = "home" | "team" | "staff_accounts" | "search";
+export type Area = "home" | "team" | "staff_accounts" | "search" | "usage";
 
 export const COMPANY_ROLE_LABELS: Record<CompanyRole, string> = {
   owner: "Owner",
@@ -48,7 +48,16 @@ export function canEnter(access: Access, area: Area): boolean {
     case "search":
       // Hiring managers never search (section 3). The database refuses them too.
       return access.kind === "staff" || (access.kind === "member" && access.role !== "hiring_manager");
+    case "usage":
+      // Recruiters and Hiring managers never see usage (DECISIONS.md). Staff
+      // see a customer's usage in the customer workspace (step 8).
+      return isTeamManager(access);
   }
+}
+
+/** Owner, Admin, Recruiter and staff (for a customer they pick). public.open_contact checks again. */
+export function canOpenContacts(access: Access): boolean {
+  return canEnter(access, "search");
 }
 
 /** Roles this user may give in an invite. Nobody is ever invited as Owner. */

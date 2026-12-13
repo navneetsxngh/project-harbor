@@ -34,11 +34,21 @@ export function readSearch(params: Record<string, Param>): SearchQuery {
   return { title, city, state, page: parsePage(params.page), asked: Boolean(title || city || state) };
 }
 
-export function pageHref(q: SearchInput, page: number): string {
+/**
+ * The customer a staff member works for, from the URL. Only an id is kept;
+ * the database checks that the customer exists and that the caller is staff.
+ */
+export function readCustomer(params: Record<string, Param>): string {
+  const v = first(params.customer).trim();
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) ? v : "";
+}
+
+export function pageHref(q: SearchInput, page: number, customer = ""): string {
   const params = new URLSearchParams();
   if (q.title) params.set("title", q.title);
   if (q.city) params.set("city", q.city);
   if (q.state) params.set("state", q.state);
+  if (customer) params.set("customer", customer);
   params.set("page", String(page));
   return `/search?${params.toString()}`;
 }

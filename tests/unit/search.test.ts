@@ -1,7 +1,7 @@
 // Reading the search form and page number from the URL (DECISIONS.md,
 // "Seed loader and search"). The database applies the same rules again.
 import { describe, expect, it } from "vitest";
-import { pageHref, parsePage, readSearch } from "@/lib/search";
+import { pageHref, parsePage, readCustomer, readSearch } from "@/lib/search";
 
 describe("parsePage", () => {
   it("reads a normal page number", () => {
@@ -52,5 +52,19 @@ describe("pageHref", () => {
 
   it("encodes symbols safely", () => {
     expect(pageHref({ title: "a&b %", city: "", state: "" }, 1)).toBe("/search?title=a%26b+%25&page=1");
+  });
+});
+
+describe("the customer staff work for (step 4)", () => {
+  it("keeps a customer id and drops anything that is not an id", () => {
+    expect(readCustomer({ customer: "00000000-0000-0000-0000-0000000000a8" })).toBe("00000000-0000-0000-0000-0000000000a8");
+    for (const v of ["", "acme", "1 or 1=1", undefined]) expect(readCustomer({ customer: v })).toBe("");
+    expect(readCustomer({ customer: ["00000000-0000-0000-0000-0000000000a8", "x"] })).toBe("00000000-0000-0000-0000-0000000000a8");
+  });
+
+  it("keeps the customer when moving between pages", () => {
+    expect(pageHref({ title: "CFO", city: "", state: "" }, 2, "00000000-0000-0000-0000-0000000000a8")).toBe(
+      "/search?title=CFO&customer=00000000-0000-0000-0000-0000000000a8&page=2",
+    );
   });
 });
