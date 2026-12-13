@@ -1055,3 +1055,119 @@ select {
   background: #ffffff1a;
   border-color: var(--on-ink-line);
 }
+
+/* ---------- People search ---------- */
+.search-form {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: start;
+}
+
+/* Line the button up with the inputs, below the labels. A fixed width keeps
+   the form from shifting when the label changes to "Searching…". */
+.search-submit {
+  padding-top: 25px;
+}
+
+.search-submit .button {
+  min-width: 140px;
+}
+
+input[type="search"]::-webkit-search-cancel-button {
+  cursor: pointer;
+}
+
+.results-table .status-cell {
+  text-align: right;
+  white-space: nowrap;
+  width: 1%;
+}
+
+.results-table td {
+  height: 52px;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.pager .button[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.skeleton {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.skeleton span {
+  display: block;
+  height: 40px;
+  border-radius: var(--r-control);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+}
+
+@media (max-width: 899px) {
+  .search-form {
+    grid-template-columns: 1fr 1fr;
+  }
+  .search-form .field:first-child {
+    grid-column: 1 / -1;
+  }
+  .search-submit {
+    grid-column: 1 / -1;
+    padding-top: 0;
+  }
+  .search-submit .button {
+    width: 100%;
+  }
+  .pager .button {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 699px) {
+  .results-table tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .results-table td {
+    height: auto;
+    grid-column: 1 / -1;
+  }
+  .results-table td.name {
+    grid-column: 1;
+    font-size: 16px;
+  }
+  .results-table td.status-cell {
+    grid-column: 2;
+    grid-row: 1;
+    width: auto;
+  }
+  .results-table td.status-cell:empty {
+    display: none;
+  }
+}
+
+/* Phone result cards: name and badge, then title, then company and place.
+   The field labels are dropped here; the content reads clearly without them. */
+@media (max-width: 699px) {
+  .results-table tr {
+    gap: 2px 8px;
+  }
+  .results-table td[data-label]::before {
+    display: none;
+  }
+  .results-table td[data-label="Company"],
+  .results-table td[data-label="Location"] {
+    font-size: 13px;
+    color: var(--text-2);
+  }
+}

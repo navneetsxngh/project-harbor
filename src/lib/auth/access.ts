@@ -15,7 +15,7 @@ export type Access =
   | { kind: "member"; userId: string; email: string; fullName: string | null; companyId: string; companyName: string; role: CompanyRole }
   | { kind: "staff"; userId: string; email: string; fullName: string | null; role: StaffRole };
 
-export type Area = "home" | "team" | "staff_accounts";
+export type Area = "home" | "team" | "staff_accounts" | "search";
 
 export const COMPANY_ROLE_LABELS: Record<CompanyRole, string> = {
   owner: "Owner",
@@ -45,6 +45,9 @@ export function canEnter(access: Access, area: Area): boolean {
       return isTeamManager(access);
     case "staff_accounts":
       return access.kind === "staff" && access.role === "staff_admin";
+    case "search":
+      // Hiring managers never search (section 3). The database refuses them too.
+      return access.kind === "staff" || (access.kind === "member" && access.role !== "hiring_manager");
   }
 }
 

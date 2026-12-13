@@ -40,6 +40,15 @@ describe("canEnter", () => {
       expect(canEnter(a, "staff_accounts")).toBe(false);
     }
   });
+
+  it("opens search to Owner, Admin, Recruiter and staff, never a Hiring manager", () => {
+    for (const a of [owner, admin, recruiter, staffAdmin, operator]) {
+      expect(canEnter(a, "search")).toBe(true);
+    }
+    for (const a of [hiringManager, noAccess, signedOut]) {
+      expect(canEnter(a, "search")).toBe(false);
+    }
+  });
 });
 
 describe("invitableRoles", () => {

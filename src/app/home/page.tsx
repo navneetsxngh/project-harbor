@@ -1,9 +1,9 @@
-import { ShieldCheck, Users } from "lucide-react";
+import { Search, ShieldCheck, Users } from "lucide-react";
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { AcceptInviteForm } from "@/components/forms";
 import { Badge, Notice, PageHead, Panel, RoleBadge } from "@/components/ui";
-import { type Access, roleLabel } from "@/lib/auth/access";
+import { type Access, canEnter, roleLabel } from "@/lib/auth/access";
 import { acceptInvite } from "@/lib/auth/actions";
 import { noAccessMessage } from "@/lib/auth/messages";
 import { requireSignedIn } from "@/lib/auth/session";
@@ -11,9 +11,9 @@ import { requireSignedIn } from "@/lib/auth/session";
 // What each role will do here once it is built. Plain text, not links:
 // these pages do not exist yet.
 const LATER: Record<string, string[]> = {
-  owner: ["Search people and open contacts", "Plan and billing", "Campaigns", "Done-for-you requests"],
-  admin: ["Search people and open contacts", "Usage and charges", "Campaigns", "Done-for-you requests"],
-  recruiter: ["Search people and open contacts", "Campaigns", "Done-for-you requests"],
+  owner: ["Open contacts", "Plan and billing", "Campaigns", "Done-for-you requests"],
+  admin: ["Open contacts", "Usage and charges", "Campaigns", "Done-for-you requests"],
+  recruiter: ["Open contacts", "Campaigns", "Done-for-you requests"],
   hiring_manager: ["Your company's requests and jobs"],
   staff_admin: ["Customer overview and workspaces", "Settings and the daily cap", "Request queue"],
   operator: ["Request queue", "Customer workspaces"],
@@ -44,11 +44,22 @@ function RoleHome({ access }: { access: Extract<Access, { kind: "member" | "staf
       />
 
       <div className="columns">
+        {canEnter(access, "search") && (
+          <Panel title="Search people">
+            <p className="muted">Find people by job title, city and state. Email and phone numbers are never shown in search.</p>
+            <div>
+              <Link className="button" href="/search">
+                <Search aria-hidden size={16} />
+                Search people
+              </Link>
+            </div>
+          </Panel>
+        )}
         {isMember && (access.role === "owner" || access.role === "admin") && (
           <Panel title="Your team">
             <p className="muted">Invite colleagues on your company domain, choose their roles, and see what changed.</p>
             <div>
-              <Link className="button" href="/team">
+              <Link className="button secondary" href="/team">
                 <Users aria-hidden size={16} />
                 Manage team
               </Link>
