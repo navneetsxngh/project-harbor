@@ -26,9 +26,8 @@ export const ACCOUNTS = [
   { email: "recruiter@globex.test", fullName: "Glen Recruiter", company: "globex.test", companyRole: "recruiter" },
 ];
 
-// Companies that start with an active plan. Acme can open contacts; Globex
-// cannot, so the "no active plan" path can be tried. Starting, paying for and
-// cancelling a plan is step 5.
+// Companies that start with an active plan (a paid plan charge). Acme can
+// open contacts; Globex cannot, so the "no active plan" path can be tried.
 export const ACTIVE_PLANS = ["acme.test"];
 
 /**
@@ -79,16 +78,26 @@ export async function createAccount(sql, account, password = TEST_PASSWORD) {
 }
 
 /**
- * Gives a company an active plan if it has never had one ('none'). A plan
- * that was changed later (step 5) is left alone. The change is logged by the
- * database, with "database" as the actor.
+ * Gives a company an active plan the way a real one gets it: a paid plan
+ * charge at the price in settings, then the plan marked active. Only for a
+ * company with no plan that never had a plan charge, so a plan changed later
+ * in the app is left alone. Both changes are logged, with "database" as the actor.
  */
 export async function activatePlan(sql, domain) {
-  const rows = await sql`
-    update public.companies set plan_status = 'active'
-     where domain = ${domain} and plan_status = 'none'
-    returning id`;
-  return rows.length > 0;
+  return sql.begin(async (tx) => {
+    const [company] = await tx`
+      select c.id from public.companies c
+       where c.domain = ${domain} and c.plan_status = 'none'
+         and not exists (select 1 from public.charges ch where ch.company_id = c.id and ch.kind = 'plan')
+       for update`;
+    if (!company) return false;
+    await tx`
+      insert into public.charges (company_id, kind, description, amount_cents, status, issued_at, paid_at)
+      select ${company.id}, 'plan', 'Harbor plan, one month', s.plan_price_cents, 'paid', now(), now()
+        from public.settings s`;
+    await tx`update public.companies set plan_status = 'active' where id = ${company.id}`;
+    return true;
+  });
 }
 
 /** Seeds the accounts with an open `postgres` connection. Returns the emails it created. */
