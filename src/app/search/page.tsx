@@ -1,4 +1,4 @@
-import { Building2, ChevronLeft, ChevronRight, SearchX, UserSearch } from "lucide-react";
+import { Building2, ChevronLeft, ChevronRight, SearchX, Send, UserSearch } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { AppShell, NotAllowed } from "@/components/AppShell";
@@ -246,11 +246,28 @@ async function Results({ q, access, openFor }: { q: SearchQuery; access: Exclude
           </thead>
           <tbody>
             {rows.map((p) => (
-              <PersonRow key={p.id} person={p} opened={opened.has(p.id)} canOpen={openFor !== null} customerId={customer} />
+              <PersonRow
+                key={p.id}
+                person={p}
+                opened={opened.has(p.id)}
+                canOpen={openFor !== null}
+                customerId={customer}
+                pickForm={openFor ? "campaign-pick" : undefined}
+              />
             ))}
           </tbody>
         </table>
       </div>
+      {openFor && (
+        <form id="campaign-pick" action="/campaigns/add" method="get" className="pick-bar" data-testid="campaign-pick">
+          {customer && <input type="hidden" name="customer" value={customer} />}
+          <p className="muted small">Tick people on this page, then add them to a campaign. You see how many records it uses before anything happens.</p>
+          <button type="submit" className="button secondary">
+            <Send aria-hidden size={16} />
+            Add selected to a campaign
+          </button>
+        </form>
+      )}
       <Pager q={q} page={page} pages={pages} customer={customer ?? ""} />
     </Panel>
   );

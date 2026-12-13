@@ -1,4 +1,4 @@
-import { Gauge, House, LogOut, Receipt, Search, ShieldCheck, Users } from "lucide-react";
+import { Gauge, House, LogOut, Megaphone, Receipt, Search, ShieldCheck, Users } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { type Access, canEnter } from "@/lib/auth/access";
@@ -8,12 +8,12 @@ import { Panel, RoleBadge } from "./ui";
 
 type SignedIn = Exclude<Access, { kind: "signed_out" }>;
 
-// Only pages that exist are linked. Campaigns and requests join this list
-// when their steps are built.
+// Only pages that exist are linked. Requests join this list when step 7 is built.
 function navFor(access: SignedIn) {
   return [
     { href: "/home", label: "Home", icon: House, show: true },
     { href: "/search", label: "Search people", icon: Search, show: canEnter(access, "search") },
+    { href: "/campaigns", label: "Campaigns", icon: Megaphone, show: canEnter(access, "campaigns") },
     { href: "/usage", label: "Usage", icon: Gauge, show: canEnter(access, "usage") },
     { href: "/team", label: "Team", icon: Users, show: canEnter(access, "team") },
     { href: "/staff/charges", label: "Charges", icon: Receipt, show: canEnter(access, "staff_charges") },

@@ -69,15 +69,20 @@ export function InviteForm({
           <p>{state.error}</p>
         </Notice>
       )}
-      {state?.link && <InviteLink email={state.email!} link={state.link} />}
+      {state?.link && <InviteLink email={state.email!} link={state.link} emailResult={state.emailResult} />}
     </div>
   );
 }
 
-function InviteLink({ email, link }: { email: string; link: string }) {
+function InviteLink({ email, link, emailResult }: { email: string; link: string; emailResult?: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <Notice tone="test" role="status" data-testid="invite-link" title="Invite saved. No email was sent.">
+      {emailResult && (
+        <p data-testid="invite-email-result">
+          Invite email through the email connector: <strong>{emailResult}</strong>
+        </p>
+      )}
       <p>
         This is test mode, so nothing left this machine. Copy the sign-up link for <span className="mono">{email}</span> and
         send it to them yourself.

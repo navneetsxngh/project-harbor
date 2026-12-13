@@ -27,11 +27,14 @@ export function PersonRow({
   opened,
   canOpen,
   customerId,
+  pickForm,
 }: {
   person: PersonView;
   opened: boolean;
   canOpen: boolean;
   customerId: string | null;
+  /** The id of the "add to a campaign" form this row's checkbox belongs to. */
+  pickForm?: string;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -51,7 +54,16 @@ export function PersonRow({
   return (
     <>
       <tr data-testid="person" data-person-id={p.id}>
-        <td className="name">{name}</td>
+        <td className="name">
+          {pickForm ? (
+            <label className="pick">
+              <input type="checkbox" form={pickForm} name="person" value={p.id} aria-label={`Select ${name}`} />
+              {name}
+            </label>
+          ) : (
+            name
+          )}
+        </td>
         <td data-label="Title">{p.title}</td>
         <td data-label="Company">{p.company_name}</td>
         <td data-label="Location">{[p.city, p.state].filter(Boolean).join(", ")}</td>

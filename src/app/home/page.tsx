@@ -11,9 +11,9 @@ import { requireSignedIn } from "@/lib/auth/session";
 // What each role will do here once it is built. Plain text, not links:
 // these pages do not exist yet.
 const LATER: Record<string, string[]> = {
-  owner: ["Campaigns", "Done-for-you requests"],
-  admin: ["Campaigns", "Done-for-you requests"],
-  recruiter: ["Campaigns", "Done-for-you requests"],
+  owner: ["Done-for-you requests"],
+  admin: ["Done-for-you requests"],
+  recruiter: ["Done-for-you requests"],
   hiring_manager: ["Your company's requests and jobs"],
   staff_admin: ["Customer overview and workspaces", "Settings and the daily cap", "Request queue"],
   operator: ["Request queue", "Customer workspaces"],

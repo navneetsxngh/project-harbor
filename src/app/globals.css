@@ -1451,3 +1451,123 @@ input[type="search"]::-webkit-search-cancel-button {
     justify-content: flex-start;
   }
 }
+
+/* ---------- Campaigns ---------- */
+.pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.pick input[type="checkbox"],
+.check input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+  flex: none;
+}
+
+.pick-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.pick-bar p {
+  margin: 0;
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.preview-list {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 4px;
+}
+
+.email-preview {
+  white-space: pre-wrap;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 12px;
+  font-size: 14px;
+  margin: 0;
+}
+
+textarea {
+  width: 100%;
+  min-height: 160px;
+  font: inherit;
+  font-size: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  resize: vertical;
+}
+
+textarea:focus {
+  outline: none;
+  border: 2px solid var(--accent);
+  padding: 9px 11px;
+}
+
+@media (max-width: 899px) {
+  .pick input[type="checkbox"],
+  .check input[type="checkbox"] {
+    width: 24px;
+    height: 24px;
+  }
+  .pick-bar .button {
+    width: 100%;
+  }
+  textarea {
+    font-size: 16px;
+  }
+}
+
+.confirm-box-send {
+  border-color: var(--ink);
+  background: var(--surface);
+}
+
+.confirm-box-send .confirm-title {
+  color: var(--ink);
+}
+
+/* Phone top bar: the brand keeps its width; a long company name is cut with "…". */
+@media (max-width: 899px) {
+  .rail {
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+  .whoami {
+    min-width: 0;
+    justify-content: flex-end;
+  }
+  .whoami-person {
+    min-width: 0;
+  }
+  .whoami-text {
+    flex: 1 1 auto;
+    justify-content: flex-end;
+  }
+  .whoami-company {
+    min-width: 0;
+  }
+}
+
+.rail .button.signout {
+  white-space: nowrap;
+}
