@@ -46,6 +46,18 @@ export function describeLog(action: string, details: Details): string {
       return `Marked paid: ${chargeText(details)}`;
     case "charge.voided":
       return `Voided: ${chargeText(details)}${typeof details.reason === "string" && details.reason ? ` (${details.reason})` : ""}`;
+    case "campaign.created":
+      return `Created the campaign ${String(details.name ?? "")}`;
+    case "campaign.recipients_added":
+      return `Added ${num(details.added)} ${num(details.added) === 1 ? "person" : "people"} to ${String(details.name ?? "a campaign")} (${num(details.blocked)} blocked, ${num(details.new_opens)} ${num(details.new_opens) === 1 ? "record" : "records"} used)`;
+    case "campaign.send_started":
+      return `Started sending ${String(details.name ?? "a campaign")}${details.mode === "test" ? " (test mode)" : ""}`;
+    case "campaign.sent":
+      return `Finished ${String(details.name ?? "a campaign")}: ${num(details.sent)} sent · test mode, not delivered, ${num(details.failed)} failed, ${num(details.blocked)} blocked`;
+    case "invite.email_sent":
+      return `Invite email to ${email}: sent · test mode, not delivered`;
+    case "invite.email_failed":
+      return `Invite email to ${email}: failed${typeof details.error === "string" && details.error ? ` (${details.error})` : ""}`;
     default:
       return action;
   }
@@ -53,6 +65,10 @@ export function describeLog(action: string, details: Details): string {
 
 function planLabel(v: unknown): string {
   return v === "active" ? "active" : v === "none" ? "no plan" : v === "pending" ? "waiting for payment" : String(v ?? "");
+}
+
+function num(v: unknown): number {
+  return typeof v === "number" ? v : Number(v ?? 0) || 0;
 }
 
 function chargeText(d: Details): string {

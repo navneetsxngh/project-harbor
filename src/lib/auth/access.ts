@@ -15,7 +15,7 @@ export type Access =
   | { kind: "member"; userId: string; email: string; fullName: string | null; companyId: string; companyName: string; role: CompanyRole }
   | { kind: "staff"; userId: string; email: string; fullName: string | null; role: StaffRole };
 
-export type Area = "home" | "team" | "staff_accounts" | "search" | "usage" | "staff_charges" | "pay";
+export type Area = "home" | "team" | "staff_accounts" | "search" | "usage" | "staff_charges" | "pay" | "campaigns";
 
 export const COMPANY_ROLE_LABELS: Record<CompanyRole, string> = {
   owner: "Owner",
@@ -55,6 +55,9 @@ export function canEnter(access: Access, area: Area): boolean {
     case "staff_charges":
       // Every staff member reads charges; only a Staff admin changes them.
       return access.kind === "staff";
+    case "campaigns":
+      // Owner, Admin, Recruiter and staff (for a customer). Never Hiring managers.
+      return access.kind === "staff" || (access.kind === "member" && access.role !== "hiring_manager");
     case "pay":
       // A payment page shows one charge: the Owner and Admins of its company
       // (row-level security limits which), and staff.
