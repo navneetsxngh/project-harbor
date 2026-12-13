@@ -1,61 +1,78 @@
+import { House, LogOut, ShieldCheck, Users } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { type Access, canEnter, roleLabel } from "@/lib/auth/access";
+import { type Access, canEnter } from "@/lib/auth/access";
 import { signOut } from "@/lib/auth/actions";
+import { Panel, RoleBadge } from "./ui";
 
 type SignedIn = Exclude<Access, { kind: "signed_out" }>;
 
-export function AppShell({ access, current, children }: { access: SignedIn; current: string; children: ReactNode }) {
-  const links = [
-    { href: "/home", label: "Home", show: true },
-    { href: "/team", label: "Team", show: canEnter(access, "team") },
-    { href: "/staff/accounts", label: "Staff accounts", show: canEnter(access, "staff_accounts") },
+// Only pages that exist are linked. Search, campaigns, requests and usage
+// join this list when their steps are built.
+function navFor(access: SignedIn) {
+  return [
+    { href: "/home", label: "Home", icon: House, show: true },
+    { href: "/team", label: "Team", icon: Users, show: canEnter(access, "team") },
+    { href: "/staff/accounts", label: "Staff accounts", icon: ShieldCheck, show: canEnter(access, "staff_accounts") },
   ].filter((l) => l.show);
+}
 
+function initials(name: string): string {
+  const parts = name.replace(/@.*/, "").split(/[\s._-]+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "?";
+}
+
+export function AppShell({ access, current, children }: { access: SignedIn; current: string; children: ReactNode }) {
   const name = access.kind === "member" || access.kind === "staff" ? access.fullName ?? access.email : access.email;
+  const company = access.kind === "member" ? access.companyName : access.kind === "staff" ? "Harbor staff" : "No company yet";
 
   return (
-    <>
-      <header className="topbar">
-        <div className="topbar-inner">
+    <div className="shell">
+      <aside className="rail">
+        <div className="rail-brand">
           <Link href="/home" className="brand">
             Harbor
           </Link>
-          <nav className="nav" aria-label="Main">
-            {links.map((l) => (
-              <Link key={l.href} href={l.href} aria-current={current === l.href ? "page" : undefined}>
-                {l.label}
-              </Link>
-            ))}
-          </nav>
-          <div className="whoami">
-            <span>
-              {name}
-              {access.kind === "member" && <span className="muted"> · {access.companyName}</span>}
-            </span>
-            {access.kind === "member" && <span className="role">{roleLabel(access.role)}</span>}
-            {access.kind === "staff" && <span className="role staff">{roleLabel(access.role)}</span>}
-            <form action={signOut}>
-              <button type="submit" className="button secondary small">
-                Sign out
-              </button>
-            </form>
-          </div>
         </div>
-      </header>
-      <main className="page">{children}</main>
-    </>
+        <nav className="nav" aria-label="Main">
+          {navFor(access).map(({ href, label, icon: Icon }) => (
+            <Link key={href} href={href} aria-current={current === href ? "page" : undefined}>
+              <Icon aria-hidden size={18} />
+              {label}
+            </Link>
+          ))}
+        </nav>
+        <div className="whoami">
+          <div className="whoami-person">
+            <span className="avatar" aria-hidden>
+              {initials(name)}
+            </span>
+            <span className="whoami-text">
+              <span className="whoami-name">{name}</span>
+              <span className="whoami-company">{company}</span>
+              {(access.kind === "member" || access.kind === "staff") && <RoleBadge role={access.role} />}
+            </span>
+          </div>
+          <form action={signOut}>
+            <button type="submit" className="button small signout">
+              <LogOut aria-hidden size={16} />
+              Sign out
+            </button>
+          </form>
+        </div>
+      </aside>
+      <main className="main">{children}</main>
+    </div>
   );
 }
 
 export function NotAllowed({ what }: { what: string }) {
   return (
-    <section className="panel">
-      <h1>Not available for your role</h1>
+    <Panel title="Not available for your role">
       <p className="muted">{what}</p>
       <p>
         <Link href="/home">Back to home</Link>
       </p>
-    </section>
+    </Panel>
   );
 }

@@ -8,8 +8,10 @@
 // query string. So: the inputs have no `name` (a native submit sends nothing),
 // the form uses POST, and the button stays disabled until React has hydrated.
 
+import { ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { Field, Notice } from "@/components/ui";
 import { signupRefusal } from "@/lib/auth/messages";
 import { createClient } from "@/lib/supabase/browser";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -20,6 +22,7 @@ export function SignUpForm({ initialEmail, mailCatcherUrl }: { initialEmail: str
   const [email, setEmail] = useState(initialEmail);
   const [companyName, setCompanyName] = useState("");
   const [password, setPassword] = useState("");
+  const [emailError, setEmailError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -29,6 +32,7 @@ export function SignUpForm({ initialEmail, mailCatcherUrl }: { initialEmail: str
     event.preventDefault();
     if (!hydrated || pending) return;
     setError(null);
+    setEmailError(null);
     setPending(true);
     const address = email.trim().toLowerCase();
     const supabase = createClient();
@@ -38,7 +42,7 @@ export function SignUpForm({ initialEmail, mailCatcherUrl }: { initialEmail: str
       if (checkError) throw checkError;
       const refusal = signupRefusal(String(check));
       if (refusal) {
-        setError(refusal);
+        setEmailError(refusal);
         return;
       }
 
@@ -56,7 +60,7 @@ export function SignUpForm({ initialEmail, mailCatcherUrl }: { initialEmail: str
       }
       setSentTo(address);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Sign-up failed. Please try again.");
+      setError(e instanceof Error ? e.message : "Sign-up did not go through. Try again.");
     } finally {
       setPending(false);
     }
@@ -66,18 +70,16 @@ export function SignUpForm({ initialEmail, mailCatcherUrl }: { initialEmail: str
     return (
       <div className="form" data-testid="check-mail">
         <h2>Confirm your email</h2>
-        <div className="notice test">
+        <Notice tone="test" title="Test mode: no real email was sent.">
           <p>
-            We sent a confirmation link to <span className="mono">{sentTo}</span>.
+            We sent a confirmation link to <span className="mono">{sentTo}</span>. It is waiting in the local mail catcher.
           </p>
-          <p>
-            <strong>Test mode: no real email was sent.</strong> It is waiting in the local mail catcher.
-          </p>
-        </div>
-        <a className="button" href={mailCatcherUrl} target="_blank" rel="noreferrer">
+        </Notice>
+        <a className="button block" href={mailCatcherUrl} target="_blank" rel="noreferrer">
+          <ExternalLink aria-hidden size={16} />
           Open the mail catcher
         </a>
-        <p className="muted">
+        <p className="muted small">
           Click the link in the email, in this browser. Then you can <Link href="/sign-in">sign in</Link>.
         </p>
       </div>
@@ -86,21 +88,27 @@ export function SignUpForm({ initialEmail, mailCatcherUrl }: { initialEmail: str
 
   return (
     <form className="form" method="post" onSubmit={onSubmit} data-testid="sign-up-form">
-      <div>
+      <div className="title-block">
         <h2>Create your account</h2>
-        {invited && <p className="muted">You were invited. Use this email to join your company.</p>}
+        {invited && <p className="muted small">You were invited. Use this email to join your company.</p>}
       </div>
-      <div className="field">
-        <label htmlFor="full_name">Your name</label>
+      <Field id="full_name" label="Your name">
         <input id="full_name" autoComplete="name" maxLength={200} value={fullName} onChange={(e) => setFullName(e.target.value)} />
-      </div>
-      <div className="field">
-        <label htmlFor="email">Work email</label>
-        <input id="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-      </div>
+      </Field>
+      <Field id="email" label="Work email" error={emailError}>
+        <input
+          id="email"
+          type="email"
+          required
+          autoComplete="email"
+          aria-invalid={emailError ? true : undefined}
+          aria-describedby={emailError ? "email-error" : undefined}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+      </Field>
       {!invited && (
-        <div className="field">
-          <label htmlFor="company_name">Company name</label>
+        <Field id="company_name" label="Company name" hint="Used only if you are the first person from your company. Your email domain becomes the company domain.">
           <input
             id="company_name"
             autoComplete="organization"
@@ -108,11 +116,9 @@ export function SignUpForm({ initialEmail, mailCatcherUrl }: { initialEmail: str
             value={companyName}
             onChange={(e) => setCompanyName(e.target.value)}
           />
-          <span className="hint">Used only if you are the first person from your company. Your email domain becomes the company domain.</span>
-        </div>
+        </Field>
       )}
-      <div className="field">
-        <label htmlFor="password">Password</label>
+      <Field id="password" label="Password" hint="At least 8 characters.">
         <input
           id="password"
           type="password"
@@ -122,19 +128,16 @@ export function SignUpForm({ initialEmail, mailCatcherUrl }: { initialEmail: str
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-        <span className="hint">At least 8 characters.</span>
-      </div>
+      </Field>
       {error && (
-        <p className="notice error" role="alert">
-          {error}
-        </p>
+        <Notice tone="error" role="alert">
+          <p>{error}</p>
+        </Notice>
       )}
-      <div>
-        <button type="submit" className="button" disabled={!hydrated || pending}>
-          {!hydrated ? "Loading…" : pending ? "Creating account…" : "Create account"}
-        </button>
-      </div>
-      <p className="muted">
+      <button type="submit" className="button block" disabled={!hydrated || pending}>
+        {!hydrated ? "Loading…" : pending ? "Creating account…" : "Create account"}
+      </button>
+      <p className="muted small">
         Already have an account? <Link href="/sign-in">Sign in</Link>
       </p>
     </form>

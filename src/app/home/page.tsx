@@ -1,13 +1,15 @@
+import { ShieldCheck, Users } from "lucide-react";
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { AcceptInviteForm } from "@/components/forms";
+import { Badge, Notice, PageHead, Panel, RoleBadge } from "@/components/ui";
 import { type Access, roleLabel } from "@/lib/auth/access";
 import { acceptInvite } from "@/lib/auth/actions";
 import { noAccessMessage } from "@/lib/auth/messages";
 import { requireSignedIn } from "@/lib/auth/session";
 
-// What each role will do here. Only what exists today is a link; the rest is
-// listed honestly as not built yet.
+// What each role will do here once it is built. Plain text, not links:
+// these pages do not exist yet.
 const LATER: Record<string, string[]> = {
   owner: ["Search people and open contacts", "Plan and billing", "Campaigns", "Done-for-you requests"],
   admin: ["Search people and open contacts", "Usage and charges", "Campaigns", "Done-for-you requests"],
@@ -28,56 +30,54 @@ export default async function HomePage() {
 
 function RoleHome({ access }: { access: Extract<Access, { kind: "member" | "staff" }> }) {
   const isMember = access.kind === "member";
+  const first = access.fullName?.split(" ")[0] ?? access.email;
   return (
     <>
-      <div className="page-head">
-        <p className="eyebrow">{isMember ? access.companyName : "Harbor staff"}</p>
-        <h1>Hello, {access.fullName?.split(" ")[0] ?? access.email}</h1>
-        <p className="muted">
-          You are signed in as <span className="mono">{access.email}</span> with the role{" "}
-          <span className={isMember ? "role" : "role staff"}>{roleLabel(access.role)}</span>
-        </p>
-      </div>
+      <PageHead
+        eyebrow={`${isMember ? access.companyName : "Harbor staff"} · ${roleLabel(access.role)}`}
+        title={`Hello, ${first}`}
+        lead={
+          <>
+            Signed in as <span className="mono">{access.email}</span>
+          </>
+        }
+      />
 
-      <div className="grid-2">
+      <div className="columns">
         {isMember && (access.role === "owner" || access.role === "admin") && (
-          <section className="panel">
-            <h2>Your team</h2>
-            <p className="muted">Invite colleagues on your company domain and choose their roles.</p>
+          <Panel title="Your team">
+            <p className="muted">Invite colleagues on your company domain, choose their roles, and see what changed.</p>
             <div>
               <Link className="button" href="/team">
+                <Users aria-hidden size={16} />
                 Manage team
               </Link>
             </div>
-          </section>
+          </Panel>
         )}
         {access.kind === "staff" && access.role === "staff_admin" && (
-          <section className="panel">
-            <h2>Staff accounts</h2>
-            <p className="muted">Invite staff and change staff roles.</p>
+          <Panel title="Staff accounts">
+            <p className="muted">Invite staff on the staff domain and change staff roles.</p>
             <div>
               <Link className="button" href="/staff/accounts">
+                <ShieldCheck aria-hidden size={16} />
                 Manage staff
               </Link>
             </div>
-          </section>
+          </Panel>
         )}
         {isMember && (access.role === "recruiter" || access.role === "hiring_manager") && (
-          <section className="panel">
-            <h2>Your company</h2>
-            <p className="muted">
-              {access.companyName}. Your Owner or an Admin manages the team and your role.
-            </p>
-          </section>
+          <Panel title={access.companyName}>
+            <p className="muted">Your Owner or an Admin manages the team and your role.</p>
+          </Panel>
         )}
         {access.kind === "staff" && access.role === "operator" && (
-          <section className="panel">
-            <h2>Operator</h2>
+          <Panel title="Operator">
             <p className="muted">You will work on customer requests, jobs and campaigns. A Staff admin manages staff accounts.</p>
-          </section>
+          </Panel>
         )}
-        <section className="later">
-          <strong>Not built yet</strong>
+        <section className="later" aria-label="Not built yet">
+          <Badge tone="neutral">Not built yet</Badge>
           <ul>
             {LATER[access.role].map((item) => (
               <li key={item}>{item}</li>
@@ -92,29 +92,29 @@ function RoleHome({ access }: { access: Extract<Access, { kind: "member" | "staf
 function NoAccessHome({ access }: { access: Extract<Access, { kind: "no_access" }> }) {
   return (
     <>
-      <div className="page-head">
-        <p className="eyebrow">No company yet</p>
-        <h1>You are signed in, but not part of a company</h1>
-        <p className="muted">
-          Signed in as <span className="mono">{access.email}</span>
-        </p>
-      </div>
+      <PageHead
+        eyebrow="No company yet"
+        title="You are signed in, but not part of a company"
+        lead={
+          <>
+            Signed in as <span className="mono">{access.email}</span>
+          </>
+        }
+      />
 
       {access.invite ? (
-        <section className="panel" data-testid="pending-invite">
-          <h2>You have an invite</h2>
+        <Panel title="You have an invite" data-testid="pending-invite">
           <p>
             {access.invite.staff ? "Harbor staff" : access.invite.companyName} invited you as{" "}
-            <span className={access.invite.staff ? "role staff" : "role"}>{roleLabel(access.invite.role)}</span>
+            <RoleBadge role={access.invite.role} />
           </p>
           <AcceptInviteForm action={acceptInvite} label="Accept invite and join" />
-        </section>
+        </Panel>
       ) : (
-        <section className="panel" data-testid="no-access-reason">
-          <h2>Why</h2>
+        <Notice tone="warn" title="Why you have no company" data-testid="no-access-reason">
           <p>{noAccessMessage(access.reason)}</p>
-          <p className="muted">Reload this page after you have been invited.</p>
-        </section>
+          <p className="muted small">Reload this page after you have been invited.</p>
+        </Notice>
       )}
     </>
   );

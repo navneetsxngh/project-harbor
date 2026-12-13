@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-// Two columns on desktop: the rules that decide who gets in, then the form.
+// Dark side panel with the rules that decide who gets in, then the form card.
+// On phones the side panel sits on top.
 export function AuthFrame({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="auth">

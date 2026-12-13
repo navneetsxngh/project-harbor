@@ -2,8 +2,10 @@
 // Small client forms around the server actions. They only show state; every
 // check happens in the action on the server and again in the database.
 
+import { Copy, UserPlus } from "lucide-react";
 import { useActionState, useState } from "react";
 import type { ActionState, InviteState } from "@/lib/auth/actions";
+import { Field, Notice } from "./ui";
 
 type InviteAction = (prev: InviteState, form: FormData) => Promise<InviteState>;
 type PlainAction = (prev: ActionState, form: FormData) => Promise<ActionState>;
@@ -32,40 +34,40 @@ export function InviteForm({
   return (
     <div className="form">
       <form action={formAction} className="form" data-testid="invite-form">
-        <div className="field">
-          <label htmlFor="invite-email">Email</label>
-          <input
-            id="invite-email"
-            name="email"
-            type="email"
-            required
-            placeholder={emailPlaceholder}
-            autoComplete="off"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-          <span className="hint">{emailHint}</span>
-        </div>
-        <div className="field">
-          <label htmlFor="invite-role">Role</label>
-          <select id="invite-role" name="role" value={role} onChange={(e) => setRole(e.target.value)}>
-            {roles.map((r) => (
-              <option key={r.value} value={r.value}>
-                {r.label}
-              </option>
-            ))}
-          </select>
+        <div className="invite-row">
+          <Field id="invite-email" label="Email" hint={emailHint}>
+            <input
+              id="invite-email"
+              name="email"
+              type="email"
+              required
+              placeholder={emailPlaceholder}
+              autoComplete="off"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </Field>
+          <Field id="invite-role" label="Role">
+            <select id="invite-role" name="role" value={role} onChange={(e) => setRole(e.target.value)}>
+              {roles.map((r) => (
+                <option key={r.value} value={r.value}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
+          </Field>
         </div>
         <div>
           <button type="submit" className="button" disabled={pending}>
+            <UserPlus aria-hidden size={16} />
             {pending ? "Inviting…" : "Invite"}
           </button>
         </div>
       </form>
       {state?.error && (
-        <p className="notice error" role="alert" data-testid="invite-error">
-          {state.error}
-        </p>
+        <Notice tone="error" role="alert" data-testid="invite-error">
+          <p>{state.error}</p>
+        </Notice>
       )}
       {state?.link && <InviteLink email={state.email!} link={state.link} />}
     </div>
@@ -75,28 +77,29 @@ export function InviteForm({
 function InviteLink({ email, link }: { email: string; link: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="notice test" role="status" data-testid="invite-link">
+    <Notice tone="test" role="status" data-testid="invite-link" title="Invite saved. No email was sent.">
       <p>
-        <strong>Invite saved for <span className="mono">{email}</span>. No email was sent:</strong> this is test mode.
-        Copy this sign-up link and send it to them yourself.
+        This is test mode, so nothing left this machine. Copy the sign-up link for <span className="mono">{email}</span> and
+        send it to them yourself.
       </p>
       <div className="copy-row">
         <input readOnly value={link} aria-label="Sign-up link" onFocus={(e) => e.currentTarget.select()} />
         <button
           type="button"
-          className="button secondary small"
+          className="button secondary"
           onClick={async () => {
             await navigator.clipboard.writeText(link);
             setCopied(true);
           }}
         >
+          <Copy aria-hidden size={16} />
           {copied ? "Copied" : "Copy link"}
         </button>
       </div>
-      <p className="muted">
+      <p className="muted small">
         If they already have a Harbor login with this email, they sign in instead and accept the invite on their home page.
       </p>
-    </div>
+    </Notice>
   );
 }
 
@@ -130,7 +133,7 @@ export function RoleForm({
         Change role
       </button>
       {state?.error && (
-        <span className="notice error" role="alert">
+        <span className="inline-error" role="alert">
           {state.error}
         </span>
       )}
@@ -147,7 +150,7 @@ export function RevokeForm({ action, inviteId }: { action: PlainAction; inviteId
         Revoke
       </button>
       {state?.error && (
-        <span className="notice error" role="alert">
+        <span className="inline-error" role="alert">
           {state.error}
         </span>
       )}
@@ -165,9 +168,9 @@ export function AcceptInviteForm({ action, label }: { action: PlainAction; label
         </button>
       </div>
       {state?.error && (
-        <p className="notice error" role="alert">
-          {state.error}
-        </p>
+        <Notice tone="error" role="alert">
+          <p>{state.error}</p>
+        </Notice>
       )}
     </form>
   );

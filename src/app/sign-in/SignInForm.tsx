@@ -9,6 +9,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Field, Notice } from "@/components/ui";
 import { createClient } from "@/lib/supabase/browser";
 import { useHydrated } from "@/lib/use-hydrated";
 
@@ -36,7 +37,7 @@ export function SignInForm({ notice, mailCatcherUrl }: { notice: string | null; 
       if (/not confirmed/i.test(signInError.message)) {
         setUnconfirmed(true);
       } else {
-        setError("Email or password is wrong.");
+        setError("Email or password is wrong. Check both and try again.");
       }
       return;
     }
@@ -48,16 +49,14 @@ export function SignInForm({ notice, mailCatcherUrl }: { notice: string | null; 
     <form className="form" method="post" onSubmit={onSubmit} data-testid="sign-in-form">
       <h2>Sign in</h2>
       {notice && (
-        <p className="notice ok" role="status">
-          {notice}
-        </p>
+        <Notice tone="success" role="status">
+          <p>{notice}</p>
+        </Notice>
       )}
-      <div className="field">
-        <label htmlFor="email">Work email</label>
+      <Field id="email" label="Work email">
         <input id="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-      </div>
-      <div className="field">
-        <label htmlFor="password">Password</label>
+      </Field>
+      <Field id="password" label="Password">
         <input
           id="password"
           type="password"
@@ -66,31 +65,26 @@ export function SignInForm({ notice, mailCatcherUrl }: { notice: string | null; 
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-      </div>
+      </Field>
       {error && (
-        <p className="notice error" role="alert">
-          {error}
-        </p>
+        <Notice tone="error" role="alert">
+          <p>{error}</p>
+        </Notice>
       )}
       {unconfirmed && (
-        <div className="notice test" role="alert">
-          <p>
-            <strong>Please confirm your email first.</strong> Test mode: the confirmation email is in the local mail
-            catcher, not a real inbox.
-          </p>
+        <Notice tone="test" role="alert" title="Please confirm your email first.">
+          <p>Test mode: the confirmation email is in the local mail catcher, not a real inbox.</p>
           <p>
             <a href={mailCatcherUrl} target="_blank" rel="noreferrer">
               Open the mail catcher
             </a>
           </p>
-        </div>
+        </Notice>
       )}
-      <div>
-        <button type="submit" className="button" disabled={!hydrated || pending}>
-          {!hydrated ? "Loading…" : pending ? "Signing in…" : "Sign in"}
-        </button>
-      </div>
-      <p className="muted">
+      <button type="submit" className="button block" disabled={!hydrated || pending}>
+        {!hydrated ? "Loading…" : pending ? "Signing in…" : "Sign in"}
+      </button>
+      <p className="muted small">
         New here? <Link href="/sign-up">Create an account</Link>
       </p>
     </form>
