@@ -15,7 +15,7 @@ export type Access =
   | { kind: "member"; userId: string; email: string; fullName: string | null; companyId: string; companyName: string; role: CompanyRole }
   | { kind: "staff"; userId: string; email: string; fullName: string | null; role: StaffRole };
 
-export type Area = "home" | "team" | "staff_accounts" | "search" | "usage";
+export type Area = "home" | "team" | "staff_accounts" | "search" | "usage" | "staff_charges" | "pay";
 
 export const COMPANY_ROLE_LABELS: Record<CompanyRole, string> = {
   owner: "Owner",
@@ -52,7 +52,24 @@ export function canEnter(access: Access, area: Area): boolean {
       // Recruiters and Hiring managers never see usage (DECISIONS.md). Staff
       // see a customer's usage in the customer workspace (step 8).
       return isTeamManager(access);
+    case "staff_charges":
+      // Every staff member reads charges; only a Staff admin changes them.
+      return access.kind === "staff";
+    case "pay":
+      // A payment page shows one charge: the Owner and Admins of its company
+      // (row-level security limits which), and staff.
+      return isTeamManager(access) || access.kind === "staff";
   }
+}
+
+/** Only the Owner starts or cancels the plan. public.start_plan and public.cancel_plan check again. */
+export function canChangePlan(access: Access): boolean {
+  return access.kind === "member" && access.role === "owner";
+}
+
+/** Only a Staff admin creates, issues, voids or marks charges paid. The database checks again. */
+export function canManageCharges(access: Access): boolean {
+  return access.kind === "staff" && access.role === "staff_admin";
 }
 
 /** Owner, Admin, Recruiter and staff (for a customer they pick). public.open_contact checks again. */

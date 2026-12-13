@@ -1,4 +1,5 @@
 import { roleLabel } from "@/lib/auth/access";
+import { formatCents } from "@/lib/contacts";
 
 type Details = Record<string, unknown> & { old?: Record<string, unknown>; new?: Record<string, unknown> };
 
@@ -37,13 +38,26 @@ export function describeLog(action: string, details: Details): string {
       return `Plan changed from ${planLabel(details.old?.plan_status)} to ${planLabel(details.new?.plan_status)}`;
     case "daily_cap.reached":
       return `Daily cap reached: ${String(details.opened_today ?? "")} new contacts opened today (cap ${String(details.cap ?? "")})`;
+    case "charge.created":
+      return `Created a draft charge: ${chargeText(details)}`;
+    case "charge.issued":
+      return `Issued a charge: ${chargeText(details)}`;
+    case "charge.paid":
+      return `Marked paid: ${chargeText(details)}`;
+    case "charge.voided":
+      return `Voided: ${chargeText(details)}${typeof details.reason === "string" && details.reason ? ` (${details.reason})` : ""}`;
     default:
       return action;
   }
 }
 
 function planLabel(v: unknown): string {
-  return v === "active" ? "active" : v === "none" ? "no plan" : String(v ?? "");
+  return v === "active" ? "active" : v === "none" ? "no plan" : v === "pending" ? "waiting for payment" : String(v ?? "");
+}
+
+function chargeText(d: Details): string {
+  const amount = typeof d.amount_cents === "number" ? `, ${formatCents(d.amount_cents)}` : "";
+  return `${String(d.description ?? "a charge")}${amount}`;
 }
 
 export function formatWhen(iso: string): string {
