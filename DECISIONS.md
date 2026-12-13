@@ -48,9 +48,9 @@ The figures below come from a script run on `seed_people.csv`.
 - Only new opens count, meaning a company opening a person for the first time. Opening someone the company already opened is free and is never blocked by the cap.
 - The day follows US Central time (America/Chicago).
 - The cap check and the open happen in one database transaction with a lock, so parallel requests can never go past the cap.
-- **The cap counts every company together, but row-level security shows each company only its own opens.** So the cap is not counted through the customer's view of the data. One function in the `private` schema (not `public`, so it is not reachable from the API) locks a row for the day in a private daily-count table, checks the count against the cap from `settings`, and adds to it. The customer-facing open-contact function calls it. (Built in step 4.)
+- **The cap counts every company together, but row-level security shows each company only its own opens.** So the cap is not counted through the customer's view of the data. The open-contact function locks a row for the day in `private.daily_open_lock`, then counts that day's real rows in `contact_opens` and compares the count with the cap from `settings`. (Changed in step 4: the first plan was a separate counter that is added to. Counting the real rows under the lock gives the same safety, and the count can never drift from the opens.)
 - Opens made by staff inside a customer account count toward the cap and toward that customer's records.
-- When the cap is reached, the customer sees a clear message and staff get one alert that day, sent through the staff alert connector.
+- When the cap is reached, the customer sees a clear message and one staff alert is saved for that day. Sending it through the staff alert connector is step 7; until then it is saved, never described as sent.
 - If adding people to a campaign would pass the cap, nobody is opened, and the customer is told how many opens are left today. Do-not-contact people are not counted in this check, because they are never opened.
 
 ## Plan and charges (F4)
@@ -126,6 +126,36 @@ The figures below come from a script run on `seed_people.csv`.
 - **Opening a contact is step 4.** Step 3 has no "Show contact" button and no records meter.
 - **The speed check runs on the full data.** An integration test runs a set of searches through the real API as a recruiter and fails if any takes 2 seconds or more. It prints each time.
 - **One existing test was updated to the real data.** The separation test in step 1 expected exactly 2 searchable people, which was its fixture count. Once the seed loads, the real number is higher. It now compares against the real count of people with an email, read as the table owner. It still checks the same thing: customers who can search see every person with an email and nobody without one.
+
+## Opening contacts and the daily cap: how it is built (step 4)
+
+- **One database function opens a contact:** `public.open_contact(person, customer)`. It is the only code that reads `private.contacts`, and it returns the email and the direct number only. There is no mobile column anywhere it can read, so a mobile number cannot be returned.
+- **Who can open.** Owner, Admin and Recruiter open for their own company. Passing another company's id is refused. Hiring managers, users with no company, `anon` and `service_role` are refused (42501). Staff (Staff admin and Operator) must name a customer that exists (22023 otherwise).
+- **Which people.** A person who does not exist, or who has no email, is refused (P0002) for customers and staff alike, with no record used.
+- **In order:**
+  1. If the company already opened this person, the details are returned for free. There is no plan or cap check and no log entry.
+  2. Otherwise the company needs an active plan.
+  3. Then the day's lock row is taken (US Central day). New opens from every company go one at a time, and reopens never wait for it. Under the lock it checks again for "already opened" and for the plan, counts today's real opens, and compares the count with `settings.daily_open_cap`.
+  4. Then it writes the record. The unique key on company and person is the last guard against a second record.
+- **Refusals return a status.** "No plan" and "cap reached" come back as an answer, not an error, so the staff alert saved at the cap is kept. They write no record and so never count toward the cap. Everything else that is refused raises an error and changes nothing.
+- **Staff alerts.** `public.staff_alerts` holds at most one `daily_cap_reached` alert per day (the database enforces this). Its status is "saved" until the step 7 connector sends it. Staff can read alerts; customers see none, and `service_role` has no access. Nobody can change an alert from the app. The first refusal at the cap also writes one staff-only log entry.
+- **The customer's message at the cap:** "Today's limit for new contacts is reached. Opening new contacts has stopped for all customers until midnight US Central time. No record was used. People your company already opened stay free to view." It does not say staff were told.
+- **Log.** Every new open writes `contact.opened` on the customer, which the customer can see. It holds the person's id, name, title and company, and never the email or phone number. Staff opens are marked as staff, with the staff member's name. Reopens are not logged.
+- **Plan status, only what step 4 needs.** `companies.plan_status` is `none` or `active`, and starts at `none`. Customers cannot change it. A change is logged for the customer, with the old and new value. Step 5 adds starting, paying and cancelling. `npm run up` gives Acme an active plan if it has never had one; Globex has none, so the "no plan" path can be tried.
+- **Usage.** `public.company_usage` gives the Owner and Admin of a company used this month, included, left, extra records and extra charges. Staff can read a named customer's usage. Recruiters, Hiring managers and other companies are refused. It counts the company's rows in `contact_opens` in the US Central month, with the included records and extra price from `settings`, so it always matches the real opens. Records left never goes below 0. The usage page shows these numbers, the plan status and the latest 10 records (who opened them, with "Harbor staff" for staff). The rail shows records left to the Owner and Admins only.
+- **Search shows what is already opened.** For the people on the current page, the app reads the company's own rows in `contact_opens` (row-level security limits members to their own company). Opened people show an "Opened" badge and a "View, free" button. `search_people` is unchanged.
+- **Do-not-contact people can be opened.** They keep the badge, and the opened details say "Do not contact: this person will never be emailed."
+- **Staff on the normal search page.** Staff have no company, so they have no records of their own. The page has a "Working for customer" picker, which is kept in the URL. Until a customer is picked, there is no "Show contact" button, and the database refuses a staff open without a customer anyway. With a customer picked, opens use that customer's plan, records and cap, and the "Opened" badges show that customer's records.
+- **Phone numbers** are shown as (214) 555-8971. When there is none, the page says "No direct number available".
+- **Tests share the real local database, so they clean up.** The integration tests use two test companies, "Open Test A" and "Open Test B" (`it-open-a.test`, `it-open-b.test`), which are created once and kept. The Playwright test uses Acme and Globex.
+  - The tests never change the cap in `settings`, because every change is logged for good and would clutter the settings history staff read. To get close to the cap, a test adds filler records with no opener (for Open Test B, or for Globex in Playwright) until only a few opens are left today.
+  - Each test deletes only the records it made (its test companies' records, the filler records by id, or the Acme people it picked), and today's cap alert if the test caused it. This runs even when a test fails, through the local database URL.
+  - Running the tests again gives the same result, and Acme's usage does not grow. The `contact.opened` and `daily_cap.reached` log rows stay, because the log cannot be deleted.
+  - If fewer opens are left today than a test needs, it stops with a clear message.
+  - Log checks look only at rows written since the test started. pgTAP checks look only at rows from their own transaction.
+- **One step 1 test now reads only its own log rows.** `04_change_logging` counted every `settings.updated` row in the whole log. Settings changed outside the test, by an earlier run of the step 4 tests or later by a Staff admin in the app, made it fail even though logging worked. It now counts only the rows written in its own transaction. It still checks the same thing: one row per real change, none for a save without a change, none for a refused change.
+- **One step 3 browser check changed with the feature.** `search.spec.ts` checked that search had no button that opens a contact, because that was step 4. It now checks that every result has a "Show contact" (or "View, free") button, that no link opens a contact, and, as before, that no email or phone number is on the page until a button is pressed.
+- **Parallel opens are tested through the real API,** because pgTAP runs in one session. The tests cover 60 opens at once from two companies with 5 left under the cap (exactly 5 go through), and 20 opens of the same person at once from two users (exactly 1 record).
 
 ## UI design (step 2b)
 
