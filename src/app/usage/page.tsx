@@ -1,8 +1,13 @@
-import { CircleCheck, CircleDashed } from "lucide-react";
+import { Receipt } from "lucide-react";
 import Link from "next/link";
 import { AppShell, NotAllowed } from "@/components/AppShell";
-import { Badge, Notice, PageHead, Panel } from "@/components/ui";
+import { CancelPlanForm, StartPlanForm } from "@/components/charge-forms";
+import { type ChargeRow, ChargesTable } from "@/components/ChargesTable";
+import { Badge, EmptyState, Notice, PageHead, Panel } from "@/components/ui";
+import { canChangePlan } from "@/lib/auth/access";
 import { requireSignedIn } from "@/lib/auth/session";
+import { cancelPlan, startPlan } from "@/lib/charge-actions";
+import { planBadge, type PlanStatus } from "@/lib/charges";
 import { formatCents } from "@/lib/contacts";
 import { formatWhen } from "@/lib/log-text";
 import { createClient } from "@/lib/supabase/server";
@@ -21,7 +26,7 @@ type Usage = {
   extra_records: number;
   extra_record_price_cents: number;
   extra_charges_cents: number;
-  plan_status: "none" | "active";
+  plan_status: PlanStatus;
 };
 
 type OpenRecord = {
@@ -54,7 +59,7 @@ export default async function UsagePage() {
   }
 
   const supabase = await createClient();
-  const [usage, settings, latest] = await Promise.all([
+  const [usage, settings, latest, chargeRows] = await Promise.all([
     supabase.rpc("company_usage"),
     supabase.from("settings").select("plan_price_cents").single(),
     // The real records, newest first. Row-level security limits this to the company.
@@ -64,7 +69,10 @@ export default async function UsagePage() {
       .eq("company_id", access.companyId)
       .order("opened_at", { ascending: false })
       .limit(10),
+    // Row-level security returns only issued charges (never drafts) to the Owner and Admins.
+    supabase.from("charges").select("*").eq("company_id", access.companyId).order("created_at", { ascending: false }).limit(20),
   ]);
+  const charges = (chargeRows.data ?? []) as ChargeRow[];
   const records = (latest.data ?? []) as unknown as OpenRecord[];
 
   const u = (usage.data as Usage[] | null)?.[0];
@@ -79,6 +87,10 @@ export default async function UsagePage() {
   }
   const price = settings.data?.plan_price_cents as number | undefined;
   const active = u.plan_status === "active";
+  const pending = u.plan_status === "pending";
+  const badge = planBadge(u.plan_status);
+  const owner = canChangePlan(access);
+  const priceText = price !== undefined ? formatCents(price) : "";
 
   return (
     <AppShell access={access} current="/usage">
@@ -87,15 +99,9 @@ export default async function UsagePage() {
         title="Usage and plan"
         lead={`${monthName(u.month_start)}, US Central time. A record is one person your company opened for the first time. Opening the same person again is free, in any month.`}
         aside={
-          active ? (
-            <Badge tone="success" icon={CircleCheck}>
-              Plan active
-            </Badge>
-          ) : (
-            <Badge tone="neutral" icon={CircleDashed}>
-              No plan
-            </Badge>
-          )
+          <Badge tone={badge.tone} icon={badge.icon}>
+            <span data-testid="plan-status">{badge.label}</span>
+          </Badge>
         }
       />
 
@@ -149,22 +155,42 @@ export default async function UsagePage() {
             <p className="muted">Nobody in your company has opened a contact yet.</p>
           )}
         </Panel>
-        <Panel title="Your plan">
-          {active ? (
+        <Panel title="Your plan" data-testid="plan-panel">
+          {active && (
             <p className="muted">
-              Your plan is active. {price !== undefined && <>It is {formatCents(price)} a month and </>}includes {u.included} records a month. Each
-              record after that is {formatCents(u.extra_record_price_cents)}.
-            </p>
-          ) : (
-            <p className="muted" data-testid="no-plan">
-              Your company has no active plan. You can search and view people you already opened, but opening new contacts needs an active plan.
+              Your plan is active. It includes {u.included} records a month. Each record after that is {formatCents(u.extra_record_price_cents)}.
             </p>
           )}
+          {pending && (
+            <p className="muted" data-testid="plan-pending">
+              Your plan starts once the plan charge below is paid. Until then, opening new contacts is not possible. People your company
+              already opened stay free to view.
+            </p>
+          )}
+          {!active && !pending && (
+            <p className="muted" data-testid="no-plan">
+              Your company has no active plan. You can search and view people you already opened, but opening new contacts needs an active plan.
+              {priceText && ` The plan is ${priceText} a month and includes ${u.included} records.`}
+            </p>
+          )}
+          {owner && !active && !pending && priceText && <StartPlanForm action={startPlan} priceText={priceText} />}
+          {owner && (active || pending) && <CancelPlanForm action={cancelPlan} pending={pending} />}
+          {!owner && <p className="muted small">Only the Owner can start or cancel the plan.</p>}
           <p className="muted small">
             <Link href="/search">Search people</Link>
           </p>
         </Panel>
       </div>
+
+      <Panel title="Charges">
+        {charges.length > 0 ? (
+          <ChargesTable rows={charges} />
+        ) : (
+          <EmptyState icon={Receipt} title="No charges yet">
+            Charges issued to your company show here, with a payment link.
+          </EmptyState>
+        )}
+      </Panel>
     </AppShell>
   );
 }

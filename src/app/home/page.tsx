@@ -1,4 +1,4 @@
-import { Gauge, Search, ShieldCheck, Users } from "lucide-react";
+import { Gauge, Receipt, Search, ShieldCheck, Users } from "lucide-react";
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { AcceptInviteForm } from "@/components/forms";
@@ -11,8 +11,8 @@ import { requireSignedIn } from "@/lib/auth/session";
 // What each role will do here once it is built. Plain text, not links:
 // these pages do not exist yet.
 const LATER: Record<string, string[]> = {
-  owner: ["Starting and paying for the plan", "Charges", "Campaigns", "Done-for-you requests"],
-  admin: ["Charges", "Campaigns", "Done-for-you requests"],
+  owner: ["Campaigns", "Done-for-you requests"],
+  admin: ["Campaigns", "Done-for-you requests"],
   recruiter: ["Campaigns", "Done-for-you requests"],
   hiring_manager: ["Your company's requests and jobs"],
   staff_admin: ["Customer overview and workspaces", "Settings and the daily cap", "Request queue"],
@@ -56,12 +56,12 @@ function RoleHome({ access }: { access: Extract<Access, { kind: "member" | "staf
           </Panel>
         )}
         {canEnter(access, "usage") && (
-          <Panel title="Usage">
-            <p className="muted">Records used this month, records left and extra charges so far.</p>
+          <Panel title="Usage and plan">
+            <p className="muted">Records used this month, records left, extra charges so far, your plan and its charges.</p>
             <div>
               <Link className="button secondary" href="/usage">
                 <Gauge aria-hidden size={16} />
-                See usage
+                See usage and plan
               </Link>
             </div>
           </Panel>
@@ -73,6 +73,21 @@ function RoleHome({ access }: { access: Extract<Access, { kind: "member" | "staf
               <Link className="button secondary" href="/team">
                 <Users aria-hidden size={16} />
                 Manage team
+              </Link>
+            </div>
+          </Panel>
+        )}
+        {canEnter(access, "staff_charges") && (
+          <Panel title="Charges">
+            <p className="muted">
+              {access.kind === "staff" && access.role === "staff_admin"
+                ? "Create, issue, void and mark customer charges paid."
+                : "See every customer's charges. Only a Staff admin changes them."}
+            </p>
+            <div>
+              <Link className="button secondary" href="/staff/charges">
+                <Receipt aria-hidden size={16} />
+                See charges
               </Link>
             </div>
           </Panel>

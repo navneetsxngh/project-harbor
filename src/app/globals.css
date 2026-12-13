@@ -1378,3 +1378,76 @@ input[type="search"]::-webkit-search-cancel-button {
     font-size: 28px;
   }
 }
+
+/* ---------- Plan and charges ---------- */
+.confirm-box {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--danger);
+  border-radius: var(--r-panel);
+  background: var(--danger-wash);
+}
+
+.confirm-title {
+  margin: 0;
+  font-weight: 600;
+  color: var(--danger);
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.charge-row {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr) 140px;
+  gap: 12px;
+}
+
+.op {
+  display: inline-grid;
+  gap: 4px;
+}
+
+.ops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.small-input {
+  height: 32px;
+  font-size: 13px;
+  width: 180px;
+}
+
+.money {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.pay-amount {
+  font-family: var(--font-mono);
+  font-size: 34px;
+  font-weight: 500;
+  margin: 0;
+}
+
+@media (max-width: 899px) {
+  .charge-row {
+    grid-template-columns: 1fr;
+  }
+  .small-input {
+    height: 44px;
+    font-size: 16px;
+    width: 100%;
+  }
+  .ops {
+    justify-content: flex-start;
+  }
+}
