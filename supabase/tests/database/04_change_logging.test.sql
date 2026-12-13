@@ -52,12 +52,15 @@ select ok(
 );
 
 -- Settings ------------------------------------------------------------------------
+-- Settings can be changed outside this test (by staff, or by the step 4 tests
+-- in earlier runs), and those log rows stay, so the checks below read only the
+-- rows written in this test's transaction (created_at = now()).
 select tests.login('c0000000-0000-0000-0000-000000000001');
 update public.settings set daily_open_cap = 150;
 reset role;
 select results_eq(
   $q$select company_id, actor_id, actor_is_staff, actor_name, customer_visible, details
-       from public.activity_log where action = 'settings.updated'$q$,
+       from public.activity_log where action = 'settings.updated' and created_at = now()$q$,
   $q$values (null::uuid, 'c0000000-0000-0000-0000-000000000001'::uuid, true, 'Staff Admin'::text, false,
              '{"old": {"daily_open_cap": 200}, "new": {"daily_open_cap": 150}}'::jsonb)$q$,
   'staff admin changing the cap logs who did it, and the old and new value'
@@ -75,13 +78,13 @@ select is(
 select tests.login('c0000000-0000-0000-0000-000000000001');
 update public.settings set daily_open_cap = daily_open_cap;
 reset role;
-select is((select count(*)::int from public.activity_log where action = 'settings.updated'), 2,
+select is((select count(*)::int from public.activity_log where action = 'settings.updated' and created_at = now()), 2,
   'saving settings without a change writes no log row');
 
 select tests.login('c0000000-0000-0000-0000-000000000002');
 update public.settings set daily_open_cap = 1;
 reset role;
-select is((select count(*)::int from public.activity_log where action = 'settings.updated'), 2,
+select is((select count(*)::int from public.activity_log where action = 'settings.updated' and created_at = now()), 2,
   'an operator cannot change settings, so nothing is logged');
 select is((select daily_open_cap from public.settings), 150, 'the cap is still the staff admin value');
 
