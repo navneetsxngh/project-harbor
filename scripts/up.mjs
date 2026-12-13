@@ -2,7 +2,7 @@
 // One command for a fresh clone: `npm run up`.
 // 1. install dependencies  2. check Docker  3. start local Supabase
 // 4. apply migrations      5. write .env.local  6. seed test accounts
-// 7. start the Next.js app
+// 7. load the people seed  8. start the Next.js app
 //
 // Uses only Node built-ins (it runs before dependencies are installed) and
 // never goes through a shell, so it behaves the same on Windows, macOS and Linux.
@@ -122,7 +122,13 @@ if (run([path.join(root, "scripts", "seed-accounts.mjs")]).status !== 0) {
   fail("Seeding test accounts failed. See the output above.");
 }
 
-// --- 7. Start the app ------------------------------------------------------
+// --- 7. People seed ---------------------------------------------------------
+step("Loading seed_people.csv (safe to run again: a second run changes nothing)");
+if (run([path.join(root, "scripts", "seed-people.mjs")]).status !== 0) {
+  fail("Loading the people seed failed. See the output above.");
+}
+
+// --- 8. Start the app ------------------------------------------------------
 step("Starting the app on http://localhost:3000 (Ctrl+C to stop the app; `npm run db:stop` stops Supabase)");
 const app = spawn(node, [nextCli, "dev"], { cwd: root, stdio: "inherit" });
 for (const signal of ["SIGINT", "SIGTERM"]) {

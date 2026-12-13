@@ -19,6 +19,7 @@
     "db:reset": "node scripts/supabase.mjs db reset",
     "test:integration": "vitest run --config vitest.integration.config.mts",
     "seed": "node scripts/seed-accounts.mjs",
+    "seed:people": "node scripts/seed-people.mjs",
     "test:e2e": "playwright test"
   },
   "dependencies": {
