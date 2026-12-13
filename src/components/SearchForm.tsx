@@ -10,7 +10,7 @@ import { type FormEvent, useState, useTransition } from "react";
 import { pageHref, type SearchInput } from "@/lib/search";
 import { Field } from "./ui";
 
-export function SearchForm({ initial, states }: { initial: SearchInput; states: string[] }) {
+export function SearchForm({ initial, states, customer = "" }: { initial: SearchInput; states: string[]; customer?: string }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [title, setTitle] = useState(initial.title);
@@ -26,7 +26,7 @@ export function SearchForm({ initial, states }: { initial: SearchInput; states: 
       return;
     }
     setError(null);
-    startTransition(() => router.push(pageHref(q, 1)));
+    startTransition(() => router.push(pageHref(q, 1, customer)));
   }
 
   // A state in the URL that is not in the list still shows, so the form
@@ -35,6 +35,7 @@ export function SearchForm({ initial, states }: { initial: SearchInput; states: 
 
   return (
     <form action="/search" method="get" className="search-form" onSubmit={onSubmit} role="search" aria-label="People">
+      {customer && <input type="hidden" name="customer" value={customer} />}
       <Field id="search-title" label="Job title" hint={error ? undefined : "For example CFO or Chief Financial Officer"} error={error}>
         <input
           id="search-title"

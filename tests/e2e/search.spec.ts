@@ -76,9 +76,11 @@ test("recruiter searches people, pages through results and never sees contact de
     expect(title).toMatch(/^(CFO|Chief Financial Officer|Chief Financial Officer \(CFO\)|Interim CFO)$/);
   }
   await expect(page.getByTestId("person").filter({ hasText: "Do not contact" }).first()).toBeVisible();
-  // Opening contacts is step 4: no button or link that pretends to open one.
+  // Step 4: every result has a Show contact button (View, free if the company
+  // already opened them), but nothing is shown until it is pressed, and no
+  // link opens a contact.
   const main = page.locator("main");
-  await expect(main.getByRole("button", { name: /show contact|open|reveal/i })).toHaveCount(0);
+  await expect(main.getByRole("button", { name: /^(Show contact|View, free): / })).toHaveCount(25);
   await expect(main.getByRole("link", { name: /show contact|open|reveal/i })).toHaveCount(0);
   await expectNoContactDetails(page);
   await page.screenshot({ path: "test-results/search-desktop.png", fullPage: true });

@@ -1,18 +1,20 @@
-import { House, LogOut, Search, ShieldCheck, Users } from "lucide-react";
+import { Gauge, House, LogOut, Search, ShieldCheck, Users } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { type Access, canEnter } from "@/lib/auth/access";
 import { signOut } from "@/lib/auth/actions";
+import { createClient } from "@/lib/supabase/server";
 import { Panel, RoleBadge } from "./ui";
 
 type SignedIn = Exclude<Access, { kind: "signed_out" }>;
 
-// Only pages that exist are linked. Campaigns, requests and usage join this
-// list when their steps are built.
+// Only pages that exist are linked. Campaigns and requests join this list
+// when their steps are built.
 function navFor(access: SignedIn) {
   return [
     { href: "/home", label: "Home", icon: House, show: true },
     { href: "/search", label: "Search people", icon: Search, show: canEnter(access, "search") },
+    { href: "/usage", label: "Usage", icon: Gauge, show: canEnter(access, "usage") },
     { href: "/team", label: "Team", icon: Users, show: canEnter(access, "team") },
     { href: "/staff/accounts", label: "Staff accounts", icon: ShieldCheck, show: canEnter(access, "staff_accounts") },
   ].filter((l) => l.show);
@@ -23,7 +25,33 @@ function initials(name: string): string {
   return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "?";
 }
 
-export function AppShell({ access, current, children }: { access: SignedIn; current: string; children: ReactNode }) {
+/**
+ * Records left this month, for the Owner and Admins only (design/README.md).
+ * Read from public.company_usage, the same numbers as the usage page.
+ */
+async function RecordsMeter({ access }: { access: SignedIn }) {
+  if (!canEnter(access, "usage")) return null;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("company_usage");
+  const u = (data as { used: number; included: number; records_left: number }[] | null)?.[0];
+  if (error || !u) return null;
+  const pct = Math.min(100, Math.round((u.used / Math.max(u.included, 1)) * 100));
+  return (
+    <Link href="/usage" className="meter" data-testid="records-meter">
+      <span className="meter-text">
+        <span>Records left</span>
+        <span className="mono">
+          {u.records_left} of {u.included}
+        </span>
+      </span>
+      <span className="meter-bar" aria-hidden>
+        <span style={{ width: `${pct}%` }} />
+      </span>
+    </Link>
+  );
+}
+
+export async function AppShell({ access, current, children }: { access: SignedIn; current: string; children: ReactNode }) {
   const name = access.kind === "member" || access.kind === "staff" ? access.fullName ?? access.email : access.email;
   const company = access.kind === "member" ? access.companyName : access.kind === "staff" ? "Harbor staff" : "No company yet";
 
@@ -43,6 +71,7 @@ export function AppShell({ access, current, children }: { access: SignedIn; curr
             </Link>
           ))}
         </nav>
+        <RecordsMeter access={access} />
         <div className="whoami">
           <div className="whoami-person">
             <span className="avatar" aria-hidden>

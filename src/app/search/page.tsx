@@ -1,17 +1,28 @@
-import { Ban, ChevronLeft, ChevronRight, SearchX, UserSearch } from "lucide-react";
+import { Building2, ChevronLeft, ChevronRight, SearchX, UserSearch } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { AppShell, NotAllowed } from "@/components/AppShell";
+import { PersonRow } from "@/components/PersonRow";
 import { SearchForm } from "@/components/SearchForm";
-import { Badge, EmptyState, Notice, PageHead, Panel } from "@/components/ui";
+import { EmptyState, Notice, PageHead, Panel } from "@/components/ui";
+import type { Access } from "@/lib/auth/access";
 import { requireSignedIn } from "@/lib/auth/session";
-import { pageHref, readSearch, type SearchQuery } from "@/lib/search";
+import { pageHref, readCustomer, readSearch, type SearchQuery } from "@/lib/search";
 import { createClient } from "@/lib/supabase/server";
 
 // People search (F3). Everything runs as the signed-in user: the database
 // function public.search_people checks the role again, applies row-level
 // security, and returns only safe columns. Search never shows an email or a
-// phone number. Opening a contact is step 4, so there is no open button here.
+// phone number; "Show contact" opens one person through public.open_contact.
+//
+// Staff have no company of their own, so they pick the customer they work
+// for. Until they do, there is no "Show contact" button, and the database
+// refuses a staff open without a customer anyway.
+
+type Customer = { id: string; name: string; plan_status: string };
+
+/** Who the opens are for: the member's own company, or the customer staff picked. */
+type OpenFor = { companyId: string; name: string } | null;
 
 type Person = {
   id: string;
@@ -37,22 +48,38 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     );
   }
 
-  const q = readSearch(await searchParams);
+  const params = await searchParams;
+  const q = readSearch(params);
   const supabase = await createClient();
   const states = await supabase.rpc("search_states");
   const stateList = (states.data as string[] | null) ?? [];
-  const key = `${q.title}|${q.city}|${q.state}|${q.page}`;
+
+  // Staff: the customer list (staff can read every company) and the one picked.
+  let customers: Customer[] = [];
+  let openFor: OpenFor = null;
+  const customer = access.kind === "staff" ? readCustomer(params) : "";
+  if (access.kind === "staff") {
+    const { data } = await supabase.from("companies").select("id, name, plan_status").order("name");
+    customers = (data as Customer[] | null) ?? [];
+    const picked = customers.find((c) => c.id === customer);
+    if (picked) openFor = { companyId: picked.id, name: picked.name };
+  } else if (access.kind === "member") {
+    openFor = { companyId: access.companyId, name: access.companyName };
+  }
+  const key = `${q.title}|${q.city}|${q.state}|${q.page}|${openFor?.companyId ?? ""}`;
 
   return (
     <AppShell access={access} current="/search">
       <PageHead
         eyebrow={access.kind === "member" ? `${access.companyName} · People search` : "Harbor staff · People search"}
         title="Find people"
-        lead="Search by job title, city and state. Results show name, title, company and location. Email and phone numbers are never shown in search."
+        lead="Search by job title, city and state. Email and direct number stay hidden until you press Show contact, which uses one record. Opening someone your company already opened is free."
       />
 
+      {access.kind === "staff" && <CustomerPicker customers={customers} picked={openFor} q={q} />}
+
       <Panel className="search-panel">
-        <SearchForm key={key} initial={q} states={stateList} />
+        <SearchForm key={key} initial={q} states={stateList} customer={access.kind === "staff" ? openFor?.companyId ?? "" : ""} />
         {states.error && (
           <p className="hint hint-error" role="alert">
             The state list could not be loaded. You can still search by job title and city.
@@ -62,7 +89,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
       {q.asked ? (
         <Suspense key={key} fallback={<ResultsLoading />}>
-          <Results q={q} />
+          <Results q={q} access={access} openFor={openFor} />
         </Suspense>
       ) : (
         <Panel data-testid="search-start">
@@ -94,7 +121,44 @@ function asked(q: SearchQuery): string {
   return [q.title && `“${q.title}”`, q.city, q.state].filter(Boolean).join(", ");
 }
 
-async function Results({ q }: { q: SearchQuery }) {
+function CustomerPicker({ customers, picked, q }: { customers: Customer[]; picked: OpenFor; q: SearchQuery }) {
+  return (
+    <Panel className="customer-picker" data-testid="customer-picker">
+      <form action="/search" method="get" className="inline-form">
+        {q.title && <input type="hidden" name="title" value={q.title} />}
+        {q.city && <input type="hidden" name="city" value={q.city} />}
+        {q.state && <input type="hidden" name="state" value={q.state} />}
+        <label htmlFor="customer" className="customer-label">
+          <Building2 aria-hidden size={16} />
+          Working for customer
+        </label>
+        <select id="customer" name="customer" defaultValue={picked?.companyId ?? ""}>
+          <option value="">No customer picked</option>
+          {customers.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+              {c.plan_status === "active" ? "" : " (no active plan)"}
+            </option>
+          ))}
+        </select>
+        <button type="submit" className="button secondary small">
+          Use this customer
+        </button>
+      </form>
+      {picked ? (
+        <p className="muted small" data-testid="working-for">
+          Contacts you open use <strong>{picked.name}</strong>&rsquo;s records and plan, and the log shows it was Harbor staff.
+        </p>
+      ) : (
+        <p className="muted small" data-testid="pick-customer">
+          Pick a customer to open contacts for them. Records are charged to that customer. Staff have no records of their own.
+        </p>
+      )}
+    </Panel>
+  );
+}
+
+async function Results({ q, access, openFor }: { q: SearchQuery; access: Exclude<Access, { kind: "signed_out" }>; openFor: OpenFor }) {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("search_people", {
     p_title: q.title || null,
@@ -122,6 +186,23 @@ async function Results({ q }: { q: SearchQuery }) {
       </Panel>
     );
   }
+
+  // Which people on this page the company already opened, so the page can say
+  // "Opened" and "View, free". Row-level security limits members to their own
+  // company; staff read the customer they picked.
+  const opened = new Set<string>();
+  if (openFor) {
+    const { data: opens } = await supabase
+      .from("contact_opens")
+      .select("person_id")
+      .eq("company_id", openFor.companyId)
+      .in(
+        "person_id",
+        rows.map((r) => r.id),
+      );
+    for (const o of (opens ?? []) as { person_id: string }[]) opened.add(o.person_id);
+  }
+  const customer = access.kind === "staff" ? openFor?.companyId ?? null : null;
 
   const { total_count: total, page, page_size: size } = rows[0];
   const pages = Math.max(1, Math.ceil(total / size));
@@ -158,40 +239,29 @@ async function Results({ q }: { q: SearchQuery }) {
               <th scope="col">
                 <span className="sr-only">Status</span>
               </th>
+              <th scope="col">
+                <span className="sr-only">Contact</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             {rows.map((p) => (
-              <tr key={p.id} data-testid="person">
-                <td className="name">
-                  {p.first_name} {p.last_name}
-                </td>
-                <td data-label="Title">{p.title}</td>
-                <td data-label="Company">{p.company_name}</td>
-                <td data-label="Location">{[p.city, p.state].filter(Boolean).join(", ")}</td>
-                <td className="status-cell">
-                  {p.on_dnc && (
-                    <Badge tone="danger" icon={Ban}>
-                      Do not contact
-                    </Badge>
-                  )}
-                </td>
-              </tr>
+              <PersonRow key={p.id} person={p} opened={opened.has(p.id)} canOpen={openFor !== null} customerId={customer} />
             ))}
           </tbody>
         </table>
       </div>
-      <Pager q={q} page={page} pages={pages} />
+      <Pager q={q} page={page} pages={pages} customer={customer ?? ""} />
     </Panel>
   );
 }
 
-function Pager({ q, page, pages }: { q: SearchQuery; page: number; pages: number }) {
+function Pager({ q, page, pages, customer }: { q: SearchQuery; page: number; pages: number; customer: string }) {
   if (pages <= 1) return null;
   return (
     <nav className="pager" aria-label="Result pages">
       {page > 1 ? (
-        <Link className="button secondary small" href={pageHref(q, page - 1)} rel="prev">
+        <Link className="button secondary small" href={pageHref(q, page - 1, customer)} rel="prev">
           <ChevronLeft aria-hidden size={16} />
           Previous
         </Link>
@@ -205,7 +275,7 @@ function Pager({ q, page, pages }: { q: SearchQuery; page: number; pages: number
         Page {page} of {pages}
       </span>
       {page < pages ? (
-        <Link className="button secondary small" href={pageHref(q, page + 1)} rel="next">
+        <Link className="button secondary small" href={pageHref(q, page + 1, customer)} rel="next">
           Next
           <ChevronRight aria-hidden size={16} />
         </Link>
