@@ -157,6 +157,21 @@ The figures below come from a script run on `seed_people.csv`.
 - **One step 3 browser check changed with the feature.** `search.spec.ts` checked that search had no button that opens a contact, because that was step 4. It now checks that every result has a "Show contact" (or "View, free") button, that no link opens a contact, and, as before, that no email or phone number is on the page until a button is pressed.
 - **Parallel opens are tested through the real API,** because pgTAP runs in one session. The tests cover 60 opens at once from two companies with 5 left under the cap (exactly 5 go through), and 20 opens of the same person at once from two users (exactly 1 record).
 
+## Plan and charges: how it is built (step 5)
+
+- **Plan status has three values:** `none`, `pending` (started, the plan charge is issued but not paid) and `active`. Only `active` allows new opens. Reopening is free with any status.
+- **The Owner starts the plan** with `public.start_plan()`. It issues one plan charge at `settings.plan_price_cents`, and the price is saved on the charge, so a later price change does not change it. The function locks the company row first. A double click, or ten clicks at once, wait for the first one and get the same charge back. A unique index allows one unpaid plan charge per company as the last guard. Starting an active plan is refused.
+- **Charges are issued straight away when the Owner starts the plan.** Drafts are only for charges a Staff admin creates by hand.
+- **The plan is active once a Staff admin marks the plan charge paid.** If a Staff admin voids the unpaid plan charge, the plan goes back to `none` and the Owner can start again with a new charge.
+- **Cancelling** asks the Owner to confirm on the page (no browser pop-up). It stops the plan at once, not at the end of the month, because there is no billing period in this test. An unpaid plan charge is voided with the reason "Plan cancelled before payment". A paid charge stays paid; there are no refunds. Admins and staff cannot start or cancel a customer's plan.
+- **Only a Staff admin** creates (as a draft), issues, voids or marks charges paid, through database functions that check the role. Operators can read every charge on the staff charges page but get no buttons. Paid and void are final, and a trigger refuses any change to a paid or void charge, or to a charge's customer, description or amount, even from the table owner. A draft can be voided; it then stays hidden from the customer.
+- **Customers never see drafts.** Row-level security shows the Owner and Admins only charges that were issued (`issued_at` is set). Creating a draft is logged for staff only, and voiding a draft that was never issued is also staff only. Issued, paid and voided charges are logged for the customer, with the description and amount. Recruiters and Hiring managers see no charges. `service_role` and `anon` have no access to the table.
+- **Staff paid and void clicks ask to confirm first**, because they cannot be undone.
+- **The payment link is a test page**, `/pay/<charge id>`, made by the payments connector (`src/lib/connectors/payments.ts`), which only has a test mode and refuses live with the reason. The page says "Test mode · nothing is charged", has no pay button, and only reads, so opening it marks nothing paid. A draft's link shows "This charge is not available" to customers. Each charge stores `payment_mode`, which can only be `test`.
+- **Where it shows.** The Owner and Admins see the plan and the issued charges on the usage page ("Usage and plan"). Staff get a simple Charges page with every customer's charges, newest first. The customer workspace is step 8.
+- **Seed.** `npm run up` gives Acme a paid plan charge and then the active plan, so it looks the way a real paid plan does. It only does this for a company that has no plan and never had a plan charge.
+- **Tests clean up after themselves.** The integration test uses "Plan Test" (`it-plan.test`) and the Playwright test uses "E2E Plan Test" (`e2e-plan.test`). Both are created once and kept; their charges are deleted and their plan put back to `none` before and after. Log rows stay.
+
 ## UI design (step 2b)
 
 - **Designs live in `design/harbor.pen`** (pen.dev) and are approved before the screens are built. Code follows the design's colours, type and parts.
