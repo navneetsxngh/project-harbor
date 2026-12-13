@@ -37,6 +37,12 @@ begin
   return n;
 end $$;
 
+-- People with an email, counted as the table owner. The real seed may be
+-- loaded too, so "everyone searchable" is the real total, not the fixture count.
+create function tests.searchable_total() returns int language sql security definer set search_path = '' as $$
+  select count(*)::int from public.people where has_email;
+$$;
+
 grant execute on all functions in schema tests to anon, authenticated, service_role;
 
 -- Fixtures (inserted as the table owner) -------------------------------------
@@ -142,7 +148,7 @@ begin
     '42501', null, p_label || ': cannot delete profiles');
 
   -- people (6)
-  return next is((select count(*)::int from public.people), case when can_search then 2 else 0 end,
+  return next is((select count(*)::int from public.people), case when can_search then tests.searchable_total() else 0 end,
     p_label || case when can_search then ': can search people with an email' else ': cannot search people' end);
   return next is((select count(*)::int from public.people where not has_email), 0, p_label || ': never sees people without an email');
   return next throws_ok('select person_key from public.people', '42501', null,
