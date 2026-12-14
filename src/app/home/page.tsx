@@ -1,4 +1,4 @@
-import { Gauge, Receipt, Search, ShieldCheck, Users } from "lucide-react";
+import { Gauge, Inbox, Receipt, Search, ShieldCheck, Users } from "lucide-react";
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { AcceptInviteForm } from "@/components/forms";
@@ -11,12 +11,12 @@ import { requireSignedIn } from "@/lib/auth/session";
 // What each role will do here once it is built. Plain text, not links:
 // these pages do not exist yet.
 const LATER: Record<string, string[]> = {
-  owner: ["Done-for-you requests"],
-  admin: ["Done-for-you requests"],
-  recruiter: ["Done-for-you requests"],
-  hiring_manager: ["Your company's requests and jobs"],
-  staff_admin: ["Customer overview and workspaces", "Settings and the daily cap", "Request queue"],
-  operator: ["Request queue", "Customer workspaces"],
+  owner: ["Jobs"],
+  admin: ["Jobs"],
+  recruiter: ["Jobs"],
+  hiring_manager: ["Your company's jobs"],
+  staff_admin: ["Customer overview and workspaces", "Settings and the daily cap", "Jobs"],
+  operator: ["Customer workspaces", "Jobs"],
 };
 
 export default async function HomePage() {
@@ -44,6 +44,23 @@ function RoleHome({ access }: { access: Extract<Access, { kind: "member" | "staf
       />
 
       <div className="columns">
+        {canEnter(access, "requests") && (
+          <Panel title={access.kind === "staff" ? "Request queue" : "Done-for-you requests"}>
+            <p className="muted">
+              {access.kind === "staff"
+                ? "Every customer's requests. Take one and move it to Done; the customer sees each step."
+                : access.role === "hiring_manager"
+                  ? "See your company's requests and every step Harbor staff take."
+                  : "Ask Harbor staff to find people for a role. You see every step."}
+            </p>
+            <div>
+              <Link className="button secondary" href="/requests">
+                <Inbox aria-hidden size={16} />
+                {access.kind === "staff" ? "Open the queue" : "See requests"}
+              </Link>
+            </div>
+          </Panel>
+        )}
         {canEnter(access, "search") && (
           <Panel title="Search people">
             <p className="muted">Find people by job title, city and state, then press Show contact to see their email and direct number.</p>
@@ -110,7 +127,7 @@ function RoleHome({ access }: { access: Extract<Access, { kind: "member" | "staf
         )}
         {access.kind === "staff" && access.role === "operator" && (
           <Panel title="Operator">
-            <p className="muted">You will work on customer requests, jobs and campaigns. A Staff admin manages staff accounts.</p>
+            <p className="muted">You work on customer requests and campaigns. A Staff admin manages staff accounts and settings.</p>
           </Panel>
         )}
         <section className="later" aria-label="Not built yet">
