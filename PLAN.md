@@ -33,7 +33,7 @@ The activity log is built in step 1, and each later step logs its own actions an
 
 ## After all Musts work
 
-In this order: F6 Jobs, F9 Reports, F10 Referrals, F11 Public API. There are no spare hours, so these happen only if earlier steps finish early. STATUS.md marks the rest "not built".
+In this order: F6 Jobs, F9 Reports, F10 Referrals, F11 Public API. There are no spare hours, so these happen only if earlier steps finish early. STATUS.md marks the rest "not built". F6 Jobs was built on 14 December, before step 9, because I asked for it then; its choices are in DECISIONS.md.
 
 ## What we leave out
 

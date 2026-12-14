@@ -6,7 +6,7 @@ Harbor is a recruiting platform, built as a test. Companies sign up, search a da
 
 ## What works
 
-Sign-up and sign-in, people search, opening contacts with a daily cap, the plan and charges, campaigns, done-for-you requests, the staff console and the activity log. Jobs, Reports, Referrals and the public API are not built.
+Sign-up and sign-in, people search, opening contacts with a daily cap, the plan and charges, campaigns, done-for-you requests, jobs (published in test mode only), the staff console and the activity log. Reports, Referrals and the public API are not built.
 
 [STATUS.md](STATUS.md) has the full, honest list, and the known limits. One to know before you start: **mobile numbers are never shown to customers**, on purpose.
 
@@ -67,7 +67,8 @@ Acme has an active plan, so it can open contacts. Globex has no plan, so it can 
 4. **Check usage.** Sign in as `owner@acme.test` and open Usage and plan. The records used match what you opened. Try the same as `owner@globex.test`: search works, but Show contact says there is no active plan.
 5. **Send a request.** As an Acme user, open Requests and send one.
 6. **Work it as staff.** Sign in as `operator@harbor-staff.test`. The request is in the queue with its staff alert ("Sent · test mode, not delivered"). Take it, write a message and an internal note, and move it to Done. Back as Acme, you see every step and the message, but never the internal note.
-7. **Staff console.** As `admin@harbor-staff.test`, open the overview, a customer's workspace and Settings. Try switching a connector to Live: it is refused, with the reason.
+7. **Jobs.** As `recruiter@acme.test`, open Jobs and create a draft (try a lowest pay above the highest: it is refused). Publish it with "make this post fail on purpose" ticked: it stays a draft and shows why. Press Try again: it shows "Published · test mode, not posted to LinkedIn". Nothing is posted anywhere. Close it: Closed is final. `hiring.manager@acme.test` can see jobs but not change them.
+8. **Staff console.** As `admin@harbor-staff.test`, open the overview, a customer's workspace (with their jobs) and Settings. Try switching a connector to Live: it is refused, with the reason.
 
 Sign-up confirmation emails go to the local mail catcher at http://127.0.0.1:54324, not to a real inbox.
 
