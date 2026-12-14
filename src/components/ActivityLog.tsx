@@ -6,6 +6,8 @@ export type LogRow = {
   created_at: string;
   actor_name: string | null;
   actor_is_staff?: boolean;
+  /** Staff pages only: rows the customer never sees are marked. */
+  customer_visible?: boolean;
   action: string;
   details: Record<string, unknown>;
 };
@@ -22,6 +24,7 @@ export function ActivityLog({ rows }: { rows: LogRow[] }) {
             <span className="by">
               by {row.actor_name ?? "unknown"}
               {row.actor_is_staff && <Badge tone="ink">Harbor staff</Badge>}
+              {row.customer_visible === false && <Badge tone="warn">Staff only</Badge>}
             </span>
           </span>
         </li>

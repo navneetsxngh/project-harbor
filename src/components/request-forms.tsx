@@ -27,13 +27,24 @@ function Result({ state, id }: { state: RequestState; id: string }) {
   return null;
 }
 
-export function NewRequestForm({ action, customers }: { action: Action; customers?: { id: string; name: string }[] }) {
-  const [v, setV] = useState({ role_title: "", location: "", headcount: "1", notes: "", customer: "" });
+export function NewRequestForm({
+  action,
+  customers,
+  customer,
+}: {
+  action: Action;
+  /** Staff only: the customers to choose from. */
+  customers?: { id: string; name: string }[];
+  /** Staff only: a customer already chosen (the customer workspace). */
+  customer?: string;
+}) {
+  const [v, setV] = useState({ role_title: "", location: "", headcount: "1", notes: "", customer: customer ?? "" });
   const [state, formAction, pending] = useActionState(action, null);
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV({ ...v, [k]: e.target.value });
   return (
     <form action={formAction} className="form" data-testid="new-request">
-      {customers && (
+      {customer && <input type="hidden" name="customer" value={customer} />}
+      {customers && !customer && (
         <Field id="request-customer" label="Customer">
           <select id="request-customer" name="customer" required value={v.customer} onChange={set("customer")}>
             <option value="">Pick a customer</option>

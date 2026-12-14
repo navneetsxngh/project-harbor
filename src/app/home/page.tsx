@@ -1,4 +1,4 @@
-import { Gauge, Inbox, Receipt, Search, ShieldCheck, Users } from "lucide-react";
+import { Gauge, Inbox, LayoutDashboard, Receipt, Search, Settings, ShieldCheck, Users } from "lucide-react";
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { AcceptInviteForm } from "@/components/forms";
@@ -15,8 +15,8 @@ const LATER: Record<string, string[]> = {
   admin: ["Jobs"],
   recruiter: ["Jobs"],
   hiring_manager: ["Your company's jobs"],
-  staff_admin: ["Customer overview and workspaces", "Settings and the daily cap", "Jobs"],
-  operator: ["Customer workspaces", "Jobs"],
+  staff_admin: ["Jobs"],
+  operator: ["Jobs"],
 };
 
 export default async function HomePage() {
@@ -44,6 +44,31 @@ function RoleHome({ access }: { access: Extract<Access, { kind: "member" | "staf
       />
 
       <div className="columns">
+        {canEnter(access, "staff_console") && (
+          <Panel title="Staff console">
+            <p className="muted">Open requests, new customers and records opened today against the daily cap, then every customer's workspace.</p>
+            <div className="button-row">
+              <Link className="button" href="/staff">
+                <LayoutDashboard aria-hidden size={16} />
+                Overview
+              </Link>
+              <Link className="button secondary" href="/staff/customers">
+                Customers
+              </Link>
+            </div>
+          </Panel>
+        )}
+        {canEnter(access, "staff_settings") && (
+          <Panel title="Settings">
+            <p className="muted">The daily cap and each connector&apos;s mode. Every connector stays in test mode.</p>
+            <div>
+              <Link className="button secondary" href="/staff/settings">
+                <Settings aria-hidden size={16} />
+                Settings
+              </Link>
+            </div>
+          </Panel>
+        )}
         {canEnter(access, "requests") && (
           <Panel title={access.kind === "staff" ? "Request queue" : "Done-for-you requests"}>
             <p className="muted">

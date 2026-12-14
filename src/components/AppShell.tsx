@@ -1,4 +1,4 @@
-import { Gauge, House, Inbox, LogOut, Megaphone, Receipt, Search, ShieldCheck, Users } from "lucide-react";
+import { Building2, Gauge, House, Inbox, LayoutDashboard, LogOut, Megaphone, Receipt, Search, Settings, ShieldCheck, Users } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { type Access, canEnter } from "@/lib/auth/access";
@@ -12,6 +12,8 @@ type SignedIn = Exclude<Access, { kind: "signed_out" }>;
 function navFor(access: SignedIn) {
   return [
     { href: "/home", label: "Home", icon: House, show: true },
+    { href: "/staff", label: "Overview", icon: LayoutDashboard, show: canEnter(access, "staff_console") },
+    { href: "/staff/customers", label: "Customers", icon: Building2, show: canEnter(access, "staff_console") },
     { href: "/requests", label: "Requests", icon: Inbox, show: canEnter(access, "requests") },
     { href: "/search", label: "Search people", icon: Search, show: canEnter(access, "search") },
     { href: "/campaigns", label: "Campaigns", icon: Megaphone, show: canEnter(access, "campaigns") },
@@ -19,6 +21,7 @@ function navFor(access: SignedIn) {
     { href: "/team", label: "Team", icon: Users, show: canEnter(access, "team") },
     { href: "/staff/charges", label: "Charges", icon: Receipt, show: canEnter(access, "staff_charges") },
     { href: "/staff/accounts", label: "Staff accounts", icon: ShieldCheck, show: canEnter(access, "staff_accounts") },
+    { href: "/staff/settings", label: "Settings", icon: Settings, show: canEnter(access, "staff_settings") },
   ].filter((l) => l.show);
 }
 

@@ -1700,3 +1700,56 @@ textarea:focus {
 .table .action-cell .button {
   white-space: nowrap;
 }
+
+/* ---------- Staff console (step 8) ---------- */
+.stat-link {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.stat-link:hover {
+  border-color: var(--accent);
+}
+
+.stat-link .stat-label {
+  color: var(--accent);
+}
+
+.stat-of {
+  font-size: 18px;
+  color: var(--text-2);
+}
+
+.meter-bar.meter-bar-light {
+  background: var(--border);
+  margin: 4px 0 2px;
+}
+
+.meter-bar.meter-bar-light span {
+  background: var(--accent);
+}
+
+.connector-row {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.connector-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.connector-name {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.member-line {
+  padding: 6px 0;
+  overflow-wrap: anywhere;
+}
