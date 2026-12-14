@@ -3,12 +3,15 @@ import Link from "next/link";
 import { ActivityLog, type LogRow } from "@/components/ActivityLog";
 import { AppShell, NotAllowed } from "@/components/AppShell";
 import { CreateCampaignForm } from "@/components/campaign-forms";
+import { JobForm } from "@/components/job-forms";
 import { type ChargeRow, ChargesTable } from "@/components/ChargesTable";
 import { NewRequestForm } from "@/components/request-forms";
 import { Badge, EmptyState, Notice, PageHead, Panel, RoleBadge } from "@/components/ui";
 import { canManageCharges } from "@/lib/auth/access";
 import { requireSignedIn } from "@/lib/auth/session";
 import { createCampaign } from "@/lib/campaign-actions";
+import { createJob } from "@/lib/job-actions";
+import { formatPay, type JobStatus, jobStatusBadge } from "@/lib/jobs";
 import { campaignBadge, type CampaignStatus } from "@/lib/campaigns";
 import { formatCents, isUuid } from "@/lib/contacts";
 import { formatWhen } from "@/lib/log-text";
@@ -16,12 +19,12 @@ import { createRequest } from "@/lib/request-actions";
 import { type RequestStatus, requestStatusBadge } from "@/lib/requests";
 import { createClient } from "@/lib/supabase/server";
 
-// One customer's workspace (F7): their requests, campaigns, usage, charges and
+// One customer's workspace (F7): their requests, jobs, campaigns, usage, charges and
 // activity, and the way in to work inside their account. Staff read all of it
 // through row-level security and public.company_usage, which only lets staff
 // name a customer. Everything staff do for the customer is logged on the
 // customer as Harbor staff, with the staff member's name, and the customer's
-// Owner and Admins see it. Jobs are not built.
+// Owner and Admins see it.
 
 type Company = { id: string; name: string; domain: string; plan_status: string; created_at: string };
 type Usage = { used: number; included: number; records_left: number; extra_records: number; extra_charges_cents: number };
@@ -55,7 +58,7 @@ export default async function CustomerWorkspacePage({ params }: { params: Promis
     );
   }
 
-  const [members, requests, campaigns, usage, charges, log] = await Promise.all([
+  const [members, requests, campaigns, usage, charges, log, jobs] = await Promise.all([
     supabase.from("profiles").select("user_id, full_name, email, company_role").eq("company_id", company.id).order("created_at"),
     supabase.from("requests").select("id, role_title, location, headcount, status, assigned_name, updated_at").eq("company_id", company.id).order("updated_at", { ascending: false }).limit(20),
     supabase.from("campaigns").select("id, name, status, created_at, recipients:campaign_recipients(count)").eq("company_id", company.id).order("created_at", { ascending: false }).limit(20),
@@ -67,11 +70,13 @@ export default async function CustomerWorkspacePage({ params }: { params: Promis
       .eq("company_id", company.id)
       .order("created_at", { ascending: false })
       .limit(30),
+    supabase.from("jobs").select("id, title, location, pay_min, pay_max, status").eq("company_id", company.id).order("updated_at", { ascending: false }).limit(20),
   ]);
   const u = (usage.data as Usage[] | null)?.[0];
   const reqRows = (requests.data ?? []) as { id: string; role_title: string; location: string; headcount: number; status: RequestStatus; assigned_name: string | null; updated_at: string }[];
   const campRows = (campaigns.data ?? []) as unknown as { id: string; name: string; status: CampaignStatus; created_at: string; recipients: { count: number }[] }[];
   const chargeRows = (charges.data ?? []) as ChargeRow[];
+  const jobRows = (jobs.data ?? []) as { id: string; title: string; location: string; pay_min: number; pay_max: number; status: JobStatus }[];
 
   return (
     <AppShell access={access} current="/staff/customers">
@@ -133,6 +138,51 @@ export default async function CustomerWorkspacePage({ params }: { params: Promis
         </Panel>
         <Panel title="Start a campaign for them">
           <CreateCampaignForm action={createCampaign} customer={company.id} />
+        </Panel>
+      </div>
+
+      <div className="columns-wide-narrow">
+        <Panel title="Jobs" aside={<Link href="/jobs">All jobs</Link>} data-testid="workspace-jobs">
+          {jobRows.length === 0 ? (
+            <EmptyState icon={Briefcase} title="No jobs" />
+          ) : (
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Job</th>
+                    <th>Pay</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {jobRows.map((j) => {
+                    const b = jobStatusBadge(j.status);
+                    return (
+                      <tr key={j.id}>
+                        <td className="name">
+                          <Link href={`/jobs/${j.id}`}>{j.title}</Link>
+                          <br />
+                          <span className="muted small">{j.location}</span>
+                        </td>
+                        <td className="mono" data-label="Pay">
+                          {formatPay(j.pay_min, j.pay_max)}
+                        </td>
+                        <td data-label="Status">
+                          <Badge tone={b.tone} icon={b.icon}>
+                            {b.label}
+                          </Badge>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Panel>
+        <Panel title="Create a job for them">
+          <JobForm action={createJob} customer={company.id} />
         </Panel>
       </div>
 
@@ -242,11 +292,6 @@ export default async function CustomerWorkspacePage({ params }: { params: Promis
                 </li>
               ))}
             </ul>
-          </Panel>
-          <Panel title="Jobs" data-testid="workspace-jobs">
-            <EmptyState icon={Briefcase} title="Jobs are not built yet">
-              There is no jobs feature in this build, so there is nothing to show here.
-            </EmptyState>
           </Panel>
         </div>
       </div>

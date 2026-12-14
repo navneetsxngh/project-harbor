@@ -1,23 +1,12 @@
-import { Gauge, Inbox, LayoutDashboard, Receipt, Search, Settings, ShieldCheck, Users } from "lucide-react";
+import { Briefcase, Gauge, Inbox, LayoutDashboard, Receipt, Search, Settings, ShieldCheck, Users } from "lucide-react";
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { AcceptInviteForm } from "@/components/forms";
-import { Badge, Notice, PageHead, Panel, RoleBadge } from "@/components/ui";
+import { Notice, PageHead, Panel, RoleBadge } from "@/components/ui";
 import { type Access, canEnter, roleLabel } from "@/lib/auth/access";
 import { acceptInvite } from "@/lib/auth/actions";
 import { noAccessMessage } from "@/lib/auth/messages";
 import { requireSignedIn } from "@/lib/auth/session";
-
-// What each role will do here once it is built. Plain text, not links:
-// these pages do not exist yet.
-const LATER: Record<string, string[]> = {
-  owner: ["Jobs"],
-  admin: ["Jobs"],
-  recruiter: ["Jobs"],
-  hiring_manager: ["Your company's jobs"],
-  staff_admin: ["Jobs"],
-  operator: ["Jobs"],
-};
 
 export default async function HomePage() {
   const { access } = await requireSignedIn("home");
@@ -82,6 +71,23 @@ function RoleHome({ access }: { access: Extract<Access, { kind: "member" | "staf
               <Link className="button secondary" href="/requests">
                 <Inbox aria-hidden size={16} />
                 {access.kind === "staff" ? "Open the queue" : "See requests"}
+              </Link>
+            </div>
+          </Panel>
+        )}
+        {canEnter(access, "jobs") && (
+          <Panel title="Jobs" data-testid="home-jobs">
+            <p className="muted">
+              {access.kind === "staff"
+                ? "Every customer's jobs. Create, publish and close jobs for a customer; publishing runs in test mode."
+                : access.role === "hiring_manager"
+                  ? "See your company's jobs and what happened to each one."
+                  : "Write a job, then publish it through the job board connector. Test mode: nothing is posted to LinkedIn."}
+            </p>
+            <div>
+              <Link className="button secondary" href="/jobs">
+                <Briefcase aria-hidden size={16} />
+                See jobs
               </Link>
             </div>
           </Panel>
@@ -152,17 +158,9 @@ function RoleHome({ access }: { access: Extract<Access, { kind: "member" | "staf
         )}
         {access.kind === "staff" && access.role === "operator" && (
           <Panel title="Operator">
-            <p className="muted">You work on customer requests and campaigns. A Staff admin manages staff accounts and settings.</p>
+            <p className="muted">You work on customer requests, jobs and campaigns. A Staff admin manages staff accounts and settings.</p>
           </Panel>
         )}
-        <section className="later" aria-label="Not built yet">
-          <Badge tone="neutral">Not built yet</Badge>
-          <ul>
-            {LATER[access.role].map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </section>
       </div>
     </>
   );

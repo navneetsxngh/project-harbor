@@ -1,4 +1,4 @@
-import { Building2, Gauge, House, Inbox, LayoutDashboard, LogOut, Megaphone, Receipt, Search, Settings, ShieldCheck, Users } from "lucide-react";
+import { Briefcase, Building2, Gauge, House, Inbox, LayoutDashboard, LogOut, Megaphone, Receipt, Search, Settings, ShieldCheck, Users } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { type Access, canEnter } from "@/lib/auth/access";
@@ -17,6 +17,7 @@ function navFor(access: SignedIn) {
     { href: "/requests", label: "Requests", icon: Inbox, show: canEnter(access, "requests") },
     { href: "/search", label: "Search people", icon: Search, show: canEnter(access, "search") },
     { href: "/campaigns", label: "Campaigns", icon: Megaphone, show: canEnter(access, "campaigns") },
+    { href: "/jobs", label: "Jobs", icon: Briefcase, show: canEnter(access, "jobs") },
     { href: "/usage", label: "Usage", icon: Gauge, show: canEnter(access, "usage") },
     { href: "/team", label: "Team", icon: Users, show: canEnter(access, "team") },
     { href: "/staff/charges", label: "Charges", icon: Receipt, show: canEnter(access, "staff_charges") },

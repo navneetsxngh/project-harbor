@@ -1020,19 +1020,6 @@ select {
   color: var(--ink);
 }
 
-.later {
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--r-panel);
-  padding: 16px 20px;
-  color: var(--text-2);
-  font-size: 14px;
-}
-
-.later ul {
-  margin: 8px 0 0;
-  padding-left: 18px;
-}
-
 .title-block {
   display: grid;
   gap: 4px;
@@ -1752,4 +1739,23 @@ textarea:focus {
 .member-line {
   padding: 6px 0;
   overflow-wrap: anywhere;
+}
+
+/* Jobs (F6): lowest and highest pay side by side, stacked on phones. */
+.field-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+@media (max-width: 599px) {
+  .field-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.job-description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
 }
