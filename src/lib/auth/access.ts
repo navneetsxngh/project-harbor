@@ -15,7 +15,7 @@ export type Access =
   | { kind: "member"; userId: string; email: string; fullName: string | null; companyId: string; companyName: string; role: CompanyRole }
   | { kind: "staff"; userId: string; email: string; fullName: string | null; role: StaffRole };
 
-export type Area = "home" | "team" | "staff_accounts" | "search" | "usage" | "staff_charges" | "pay" | "campaigns" | "requests";
+export type Area = "home" | "team" | "staff_accounts" | "search" | "usage" | "staff_charges" | "pay" | "campaigns" | "requests" | "staff_console" | "staff_settings";
 
 export const COMPANY_ROLE_LABELS: Record<CompanyRole, string> = {
   owner: "Owner",
@@ -62,6 +62,12 @@ export function canEnter(access: Access, area: Area): boolean {
       // Every company role sees its company's requests (Hiring managers only
       // view), and staff see every request. Row-level security decides which.
       return access.kind === "member" || access.kind === "staff";
+    case "staff_console":
+      // The overview, the customer list and each customer's workspace.
+      return access.kind === "staff";
+    case "staff_settings":
+      // The daily cap and connector modes. The database checks again.
+      return access.kind === "staff" && access.role === "staff_admin";
     case "pay":
       // A payment page shows one charge: the Owner and Admins of its company
       // (row-level security limits which), and staff.
@@ -92,6 +98,11 @@ export function canWriteRequests(access: Access): boolean {
 /** Only staff take requests, move their status and write internal notes. The database checks again. */
 export function canWorkRequests(access: Access): boolean {
   return access.kind === "staff";
+}
+
+/** Only a Staff admin changes the daily cap and connector modes. The database checks again. */
+export function canChangeSettings(access: Access): boolean {
+  return canEnter(access, "staff_settings");
 }
 
 /** Roles this user may give in an invite. Nobody is ever invited as Owner. */

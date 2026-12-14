@@ -67,6 +67,8 @@ export function describeLog(action: string, details: Details): string {
       return `Invite email to ${email}: sent · test mode, not delivered`;
     case "invite.email_failed":
       return `Invite email to ${email}: failed${typeof details.error === "string" && details.error ? ` (${details.error})` : ""}`;
+    case "settings.updated":
+      return `Changed ${settingsChanges(details)}`;
     case "request.created":
       return `Sent a request: ${num(details.headcount)} × ${String(details.role_title ?? "")} in ${String(details.location ?? "")}`;
     case "request.assigned":
@@ -84,6 +86,24 @@ export function describeLog(action: string, details: Details): string {
     default:
       return action;
   }
+}
+
+const SETTING_LABELS: Record<string, string> = {
+  daily_open_cap: "the daily cap",
+  plan_price_cents: "the plan price",
+  included_records: "the records included",
+  extra_record_price_cents: "the price per extra record",
+};
+
+function settingsChanges(d: Details): string {
+  const after = typeof d.new === "object" && d.new ? d.new : {};
+  const before = typeof d.old === "object" && d.old ? d.old : {};
+  const parts = Object.keys(after).map((k) => {
+    const money = k.endsWith("_cents");
+    const show = (v: unknown) => (money && typeof v === "number" ? formatCents(v) : String(v ?? ""));
+    return `${SETTING_LABELS[k] ?? k} from ${show(before[k])} to ${show(after[k])}`;
+  });
+  return parts.length ? parts.join("; ") : "settings";
 }
 
 function alertKind(v: unknown): string {
