@@ -45,11 +45,25 @@ async function pick(where: ReturnType<typeof sql>, exclude: string[]): Promise<T
        and lower(p.title) not in (select term from public.title_synonyms)
        and not exists (select 1 from public.contact_opens o where o.person_id = p.id and o.company_id in (${acme}, ${globex}))
        and not (p.id = any(${exclude}::uuid[]))
+       -- Nobody else has the same name, so lists can be checked by name.
+       and not exists (select 1 from public.people q
+                        where q.id <> p.id and lower(q.first_name) = lower(p.first_name) and lower(q.last_name) = lower(p.last_name))
        and ${where}
      order by p.id
      limit 1`;
   expect(row, "a person to open").toBeTruthy();
   return row as unknown as Target;
+}
+
+/**
+ * The person's whole name, so "Kai Demo" does not also match "Kai Democrest"
+ * (the seed file has 200 such pairs). The page text runs straight on after a
+ * name ("Kai DemoBlocked"), so the check is "not followed by a lowercase
+ * letter". No name in the file appears inside another one after its start.
+ */
+function nameRe(p: Target, before = ""): RegExp {
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`${esc(before)}${esc(p.name)}(?!\\p{Ll})`, "u");
 }
 
 async function cleanUp() {
@@ -83,7 +97,13 @@ test.beforeAll(async () => {
   await take("direct", sql`not p.on_dnc and c.direct_phone is not null`);
   await take("noDirect", sql`not p.on_dnc and c.direct_phone is null`);
   await take("dnc", sql`p.on_dnc`);
-  await take("staff", sql`not p.on_dnc`);
+  // Someone on page 2 or later of their own search, so picking the customer
+  // (which goes back to page 1) is always followed by paging to them again.
+  // At least 25 people with the same title, city and state sort before them.
+  await take("staff", sql`not p.on_dnc and (
+    select count(*) from public.people q
+     where q.has_email and q.title = p.title and q.city = p.city and q.state = p.state
+       and (lower(q.last_name), lower(q.first_name), q.id) < (lower(p.last_name), lower(p.first_name), p.id)) >= 25`);
   await take("globex", sql`not p.on_dnc`);
   await take("cap", sql`not p.on_dnc`);
 });
@@ -110,13 +130,24 @@ async function findPerson(page: Page, p: Target, customer = "") {
   const q = new URLSearchParams({ title: p.title, city: p.city, state: p.state, page: "1" });
   if (customer) q.set("customer", customer);
   await page.goto(`${BASE}/search?${q}`);
+  return pageTo(page, p);
+}
+
+/**
+ * From the results on screen, pages on with Next until the person's row shows.
+ * People get new ids on every seed, so anyone can be on any page.
+ */
+async function pageTo(page: Page, p: Target) {
   const row = page.locator(`tr[data-person-id="${p.id}"]`);
   await expect(page.getByTestId("search-results")).toBeVisible();
-  for (let pageNo = 1; pageNo < 20 && !(await row.isVisible()); pageNo++) {
+  const pageOf = page.getByTestId("page-of");
+  let pageNo = Number((/Page (\d+) of/.exec(await pageOf.innerText()) ?? [])[1] ?? 1);
+  for (let tries = 0; tries < 20 && !(await row.isVisible()); tries++) {
     const next = page.getByRole("link", { name: "Next" });
     if ((await next.count()) === 0) break;
     await next.click();
-    await expect(page.getByTestId("page-of")).toContainText(`Page ${pageNo + 1} of`);
+    pageNo += 1;
+    await expect(pageOf).toContainText(`Page ${pageNo} of`);
   }
   await expect(row).toBeVisible();
   return row;
@@ -197,7 +228,7 @@ test("a recruiter opens contacts, reopening is free, and the Owner's usage match
   expect(after.used).toBe(before.used + 3);
   expect(after.used).toBe(await realUsed());
   expect(after.left).toBe(Math.max(before.left - 3, 0));
-  await expect(owner.getByTestId("latest-records")).toContainText(t.dnc.name);
+  await expect(owner.getByTestId("latest-records")).toContainText(nameRe(t.dnc));
   await owner.screenshot({ path: "test-results/usage-desktop.png", fullPage: true });
 });
 
@@ -263,8 +294,12 @@ test("staff open for a customer only after picking it, and the customer sees it 
   await staff.getByRole("button", { name: "Use this customer" }).click();
   await expect(staff.getByTestId("working-for")).toContainText("Acme Corp");
   await expect(staff).toHaveURL(new RegExp(`customer=${acme}`));
-  row = staff.locator(`tr[data-person-id="${t.staff.id}"]`);
-  await expect(row).toBeVisible();
+  // Picking the customer goes back to page 1: page to the person again, and
+  // the customer stays picked on every page.
+  await expect(staff.getByTestId("page-of")).toContainText("Page 1 of");
+  row = await pageTo(staff, t.staff);
+  await expect(staff).toHaveURL(new RegExp(`customer=${acme}`));
+  await expect(staff.getByTestId("working-for")).toContainText("Acme Corp");
   const usedBefore = await realUsed();
   await row.getByRole("button", { name: `Show contact: ${t.staff.name}` }).click();
   await expect(contactRow(staff, t.staff).getByTestId("contact-email")).toHaveText(t.staff.email);
@@ -277,10 +312,10 @@ test("staff open for a customer only after picking it, and the customer sees it 
   // The Owner sees the record and the log entry, both marked Harbor staff.
   const owner = await signedIn(browser, "owner@acme.test");
   await usage(owner);
-  const item = owner.getByTestId("latest-records").locator("li", { hasText: t.staff.name });
+  const item = owner.getByTestId("latest-records").locator("li", { hasText: nameRe(t.staff) });
   await expect(item).toContainText("opened by Harbor staff");
   await owner.goto(`${BASE}/team`);
-  const log = owner.locator(".log li", { hasText: `Opened the contact for ${t.staff.name}` }).first();
+  const log = owner.locator(".log li", { hasText: nameRe(t.staff, "Opened the contact for ") }).first();
   await expect(log).toContainText("Olly Operator");
   await expect(log).toContainText("Harbor staff");
   expect(await owner.locator("main").innerText()).not.toContain(t.staff.email);

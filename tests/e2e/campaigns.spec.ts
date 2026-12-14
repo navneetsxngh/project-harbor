@@ -51,11 +51,25 @@ async function pick(where: ReturnType<typeof sql>, exclude: string[]): Promise<T
        and lower(p.title) not in (select term from public.title_synonyms)
        and not exists (select 1 from public.contact_opens o where o.person_id = p.id and o.company_id = ${company})
        and not (p.id = any(${exclude}::uuid[]))
+       -- Nobody else has the same name, so lists can be checked by name.
+       and not exists (select 1 from public.people q
+                        where q.id <> p.id and lower(q.first_name) = lower(p.first_name) and lower(q.last_name) = lower(p.last_name))
        and ${where}
      order by p.id desc
      limit 1`;
   expect(row, "a person to add").toBeTruthy();
   return row as unknown as Target;
+}
+
+/**
+ * The person's whole name, so "Kai Demo" does not also match "Kai Democrest"
+ * (the seed file has 200 such pairs). The page text runs straight on after a
+ * name ("Kai DemoBlocked"), so the check is "not followed by a lowercase
+ * letter". No name in the file appears inside another one after its start.
+ */
+function nameRe(p: Target): RegExp {
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`${esc(p.name)}(?!\\p{Ll})`, "u");
 }
 
 test.describe.configure({ mode: "serial" });
@@ -131,7 +145,7 @@ test("a recruiter picks people in search, confirms the records it uses, and send
   const row = await findPerson(page, t.first);
   await row.getByRole("checkbox", { name: `Select ${t.first.name}` }).check();
   await page.getByRole("button", { name: "Add selected to a campaign" }).click();
-  await expect(page.getByTestId("picked")).toContainText(t.first.name);
+  await expect(page.getByTestId("picked")).toContainText(nameRe(t.first));
   await page.getByLabel("Campaign name").fill("E2E CFO outreach");
   await page.getByRole("button", { name: "Create campaign" }).click();
 
@@ -173,7 +187,7 @@ test("a recruiter picks people in search, confirms the records it uses, and send
   await page.reload();
   await expect(page.getByTestId("campaign-status")).toHaveText("Sent · test mode");
   const recipients = page.getByTestId("recipients");
-  await expect(recipients.locator("tr", { hasText: t.dnc.name })).toContainText("Blocked · Do not contact");
+  await expect(recipients.locator("tr", { hasText: nameRe(t.dnc) })).toContainText("Blocked · Do not contact");
   await expect(recipients.locator('[data-status="sent"]')).toHaveCount(1);
   await expect(recipients.locator('[data-status="sent"]')).toContainText("Sent · test mode, not delivered");
   await expect(recipients.locator('[data-status="failed"]')).toContainText("Failed on purpose (test mode). Nothing was sent.");
