@@ -5,7 +5,7 @@ import { ConfirmAddForm, CreateCampaignForm } from "@/components/campaign-forms"
 import { Badge, EmptyState, Notice, PageHead, Panel } from "@/components/ui";
 import { requireSignedIn } from "@/lib/auth/session";
 import { addToCampaign, createCampaign } from "@/lib/campaign-actions";
-import { type Preview, campaignErrorMessage, previewText } from "@/lib/campaigns";
+import { type Preview, campaignErrorMessage, passesDailyLimit, previewText } from "@/lib/campaigns";
 import { isUuid } from "@/lib/contacts";
 import { createClient } from "@/lib/supabase/server";
 
@@ -71,6 +71,7 @@ export default async function AddToCampaignPage({ searchParams }: { searchParams
     else preview = (data as Preview[] | null)?.[0] ?? null;
   }
   const toAdd = preview ? preview.selected - preview.already_in : 0;
+  const overLimit = preview ? passesDailyLimit(preview) : false;
 
   return (
     <AppShell access={access} current="/campaigns">
@@ -152,11 +153,11 @@ export default async function AddToCampaignPage({ searchParams }: { searchParams
                   <p>Opening new people needs an active plan. Confirming will add nobody.</p>
                 </Notice>
               )}
-              {preview.new_opens > 0 && preview.plan_active && preview.new_opens > preview.opens_left_today && (
-                <Notice tone="warn" title="Over today's limit">
+              {overLimit && (
+                <Notice tone="warn" title="Over today's limit" data-testid="over-limit">
                   <p>
                     Only {preview.opens_left_today} new {preview.opens_left_today === 1 ? "contact" : "contacts"} can be opened today, for all customers
-                    together. Confirming will add and open nobody. Pick fewer new people.
+                    together, so Confirm is turned off. Pick fewer new people, or try again after midnight US Central time.
                   </p>
                 </Notice>
               )}
@@ -166,6 +167,7 @@ export default async function AddToCampaignPage({ searchParams }: { searchParams
                   campaignId={chosen.id}
                   people={people}
                   newOpens={preview.new_opens}
+                  disabled={overLimit}
                   label={`Confirm: add ${toAdd} ${toAdd === 1 ? "person" : "people"}, use ${preview.new_opens} ${preview.new_opens === 1 ? "record" : "records"}`}
                 />
               ) : (

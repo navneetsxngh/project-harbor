@@ -3,7 +3,7 @@
 // The database checks every rule again (public.add_to_campaign, ...).
 import { describe, expect, it } from "vitest";
 import { type Access, canEnter } from "@/lib/auth/access";
-import { addOutcome, previewText, recipientBadge } from "@/lib/campaigns";
+import { addOutcome, passesDailyLimit, previewText, recipientBadge } from "@/lib/campaigns";
 import { deliverEmail, LIVE_MODE_REFUSED, TEST_FAIL_ERROR } from "@/lib/connectors/email";
 import { describeLog } from "@/lib/log-text";
 
@@ -74,6 +74,18 @@ describe("adding people", () => {
       ok: true,
       text: "Added 4 people (1 Blocked · Do not contact). Used 2 records.",
     });
+  });
+});
+
+describe("the Confirm button when an add would pass today's limit", () => {
+  const base = { selected: 3, already_in: 0, blocked: 0, already_opened: 0, plan_active: true };
+  it("is off when the new opens are more than the opens left today", () => {
+    expect(passesDailyLimit({ ...base, new_opens: 3, opens_left_today: 2 })).toBe(true);
+    expect(passesDailyLimit({ ...base, new_opens: 1, opens_left_today: 0 })).toBe(true);
+  });
+  it("stays on when the new opens fit, or nothing new is opened", () => {
+    expect(passesDailyLimit({ ...base, new_opens: 2, opens_left_today: 2 })).toBe(false);
+    expect(passesDailyLimit({ ...base, new_opens: 0, opens_left_today: 0 })).toBe(false);
   });
 });
 

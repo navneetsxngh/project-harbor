@@ -187,7 +187,7 @@ test("a recruiter picks people in search, confirms the records it uses, and send
   expect(outbox.every((o) => o.mode === "test")).toBe(true);
 });
 
-test("adding people that would pass the daily cap adds and opens nobody, and says how many are left", async ({ browser }) => {
+test("adding people that would pass the daily cap turns Confirm off, says how many are left, and adds and opens nobody", async ({ browser }) => {
   const filler: string[] = [];
   const page = await signedIn(browser, `recruiter@${DOMAIN}`);
   try {
@@ -214,11 +214,12 @@ test("adding people that would pass the daily cap adds and opens nobody, and say
     q.append("person", t.cap1.id);
     q.append("person", t.cap2.id);
     await page.goto(`${BASE}/campaigns/add?${q}`);
-    await expect(page.getByTestId("preview")).toContainText("Over today's limit");
-    await page.getByRole("button", { name: "Confirm: add 2 people, use 2 records" }).click();
-    const refused = page.getByTestId("confirm-add-error");
-    await expect(refused).toContainText("That would pass today's limit for new contacts");
-    await expect(refused).toContainText("Nobody was added or opened. 1 new contact can still be opened today");
+    const over = page.getByTestId("over-limit");
+    await expect(over).toContainText("Over today's limit");
+    await expect(over).toContainText("Only 1 new contact can be opened today, for all customers together, so Confirm is turned off.");
+    // The button is off; the database check behind it (add_to_campaign) is
+    // tested in tests/integration/campaigns.test.ts and 11_campaigns.test.sql.
+    await expect(page.getByRole("button", { name: "Confirm: add 2 people, use 2 records" })).toBeDisabled();
     await page.screenshot({ path: "test-results/campaign-cap-desktop.png", fullPage: true });
 
     const [r] = await sql`select count(*)::int as n from public.campaign_recipients where campaign_id = ${capCampaign}`;

@@ -72,6 +72,14 @@ export function previewText(p: Preview): string[] {
   return lines;
 }
 
+/**
+ * True when the add would open more new people than today's cap has left.
+ * The page turns the Confirm button off; add_to_campaign still refuses it.
+ */
+export function passesDailyLimit(p: Preview): boolean {
+  return p.new_opens > 0 && p.new_opens > p.opens_left_today;
+}
+
 export function addOutcome(r: AddResult): { ok: true; text: string } | { ok: false; title: string; text: string } {
   switch (r.status) {
     case "added": {

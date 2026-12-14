@@ -104,12 +104,15 @@ export function ConfirmAddForm({
   people,
   newOpens,
   label,
+  disabled = false,
 }: {
   action: Action;
   campaignId: string;
   people: string[];
   newOpens: number;
   label: string;
+  /** Off when the add would pass today's limit. The database refuses it anyway. */
+  disabled?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, null);
   return (
@@ -120,7 +123,7 @@ export function ConfirmAddForm({
         <input key={p} type="hidden" name="person" value={p} />
       ))}
       <div>
-        <button type="submit" className="button" disabled={pending}>
+        <button type="submit" className="button" disabled={pending || disabled}>
           <UserPlus aria-hidden size={16} />
           {pending ? "Adding…" : label}
         </button>
