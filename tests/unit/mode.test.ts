@@ -6,9 +6,13 @@ describe("app mode", () => {
     expect(APP_MODE).toBe("test");
   });
 
-  it("banner says test mode and that nothing real is sent", () => {
-    const text = modeBannerText();
-    expect(text).toMatch(/test mode/i);
-    expect(text).toMatch(/nothing real is sent/i);
+  it("banner text says nothing real is sent", () => {
+    expect(modeBannerText()).toMatch(/nothing real is sent/i);
+  });
+
+  // The banner already shows a "TEST MODE" label in front of this text,
+  // so the text must not say "test mode" again ("TEST MODE Test mode: ...").
+  it("banner text does not repeat the TEST MODE label", () => {
+    expect(modeBannerText()).not.toMatch(/test mode/i);
   });
 });

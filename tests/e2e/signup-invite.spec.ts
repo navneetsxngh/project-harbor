@@ -46,7 +46,10 @@ for (const base of ["http://localhost:3000", "http://127.0.0.1:3000"]) {
     await signUpAndConfirm(page, base, { name: "Erin Founder", email: `erin@${domain}`, company: "E2E Founders" });
     await expect(page.locator(".whoami .role")).toHaveText("Owner");
     await expect(page.locator(".whoami")).toContainText("E2E Founders");
-    await expect(page.getByTestId("test-mode-banner")).toBeVisible();
+    const banner = page.getByTestId("test-mode-banner");
+    await expect(banner).toBeVisible();
+    // "TEST MODE" shows once, not "TEST MODE Test mode: ...".
+    expect((await banner.innerText()).match(/test mode/gi)).toHaveLength(1);
   });
 }
 

@@ -8,5 +8,6 @@ export function modeBannerText(mode: AppMode = APP_MODE): string {
   if (mode !== "test") {
     throw new Error("Only test mode exists in this build.");
   }
-  return "Test mode: nothing real is sent. No email, job post or payment leaves this machine.";
+  // The banner puts a "TEST MODE" label in front of this text, so it does not say it again.
+  return "Nothing real is sent. No email, job post or payment leaves this machine.";
 }
