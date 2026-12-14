@@ -19,6 +19,9 @@ const DOMAIN = "e2e-jobs.test";
 const NAME = "E2E Jobs Test";
 const FAIL_TEXT = "Failed on purpose (test mode). Nothing was posted.";
 const PUBLISHED = "Published · test mode, not posted to LinkedIn";
+// Log rows from earlier runs stay (the log cannot be deleted), so the job the
+// log check looks for has a title that is new on every run.
+const STAFF_JOB = `E2E Staff VP Sales ${Date.now()}`;
 let TEST_PASSWORD = "";
 
 const sql = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
@@ -197,7 +200,7 @@ test("an Operator creates and publishes a job for the customer; the customer see
   const staff = await signedIn(browser, "operator@harbor-staff.test");
   await staff.goto(`${BASE}/staff/customers/${company}`);
   await expect(staff.getByTestId("workspace-jobs")).toContainText("E2E Chief Financial Officer");
-  const id = await createJob(staff, "E2E Staff VP Sales");
+  const id = await createJob(staff, STAFF_JOB);
   await staff.getByTestId("publish-job").getByRole("button", { name: "Publish" }).click();
   await staff.getByRole("button", { name: "Yes, publish in test mode" }).click();
   await expect(staff.getByTestId("job-status")).toHaveText(PUBLISHED);
@@ -209,7 +212,7 @@ test("an Operator creates and publishes a job for the customer; the customer see
   await expect(created).toContainText("Harbor staff");
   await expect(owner.getByTestId("job-event-published")).toContainText("Harbor staff");
   await owner.goto(`${BASE}/team`);
-  const row = owner.locator("li").filter({ hasText: "Published the job E2E Staff VP Sales · test mode, not posted to LinkedIn" });
+  const row = owner.locator("li").filter({ hasText: `Published the job ${STAFF_JOB} · test mode, not posted to LinkedIn` });
   await expect(row).toContainText("by Olly Operator");
   await expect(row).toContainText("Harbor staff");
 });
