@@ -27,3 +27,21 @@ Times Claude gave us something wrong or risky: what it was, how we noticed, and 
 - Switched the README to `localhost`.
 - Added a Playwright test in a real browser. It runs sign-up and confirmation on both addresses, and it checks that a password stays out of the URL when JavaScript is off.
 - Lesson: "the pages return 200" is not "the forms work". A UI change is not done until it has been used in a real browser, and when that check cannot run, the report must say so plainly.
+
+## 3. "Step 6 is done, every test passes" (step 6, campaigns)
+
+**What Claude said.** Claude reported step 6 done with every test passing, including a test of two people sending the same campaign at once, each clicking twice.
+
+**What was wrong.** The function that hands emails to a sender, `claim_campaign_emails`, did not keep its limit. It updated `where id in (select ... limit n for update skip locked)`. When Postgres picks a nested-loop plan, it runs that subquery again for each row. Rows the same statement has already taken are skipped by `skip locked`, so each run returns the next n rows. One call with a limit of 3 took all 19 emails in the campaign. Claude's tests did not catch it because they ran with the normal plan, where the subquery runs once, and they only checked that each email was sent once, not that each claim stayed within its limit. Whether the bug shows depends on the plan Postgres chooses, so it could have appeared later with more data, without any code change.
+
+**What could have gone wrong.** The limit is what keeps sending in small batches. Without it, one sender takes the whole campaign. If that sender is cut off before it confirms, every email it took is marked Failed after 5 minutes and never sent again (we chose "at most once" over "always delivered"), so a whole campaign could be lost instead of 3 emails. A live email provider with a rate limit would also have been sent everything at once.
+
+**What did not go wrong.** Nobody got two emails. Each email was still claimed once, with its own one-time token, so the "nobody gets the same campaign twice" rule held. Only the limit failed.
+
+**How we noticed.** The review session did not accept "all tests pass". It ran several senders at once against one campaign, with a limit of 3 each, and the first one came back with all 19 emails.
+
+**What we did.**
+- The function now picks and locks at most n ids first, keeps them, and then updates only those rows (migration `20261214090000_claim_lock_first.sql`).
+- A new pgTAP test, `12_claim_limit.test.sql`, turns off the other join methods to force the nested-loop plan. It failed on the old function (19 claimed) and passes on the new one: a sender with a limit of 3 gets exactly 3, the next sender gets 3 different ones, a large limit takes only the 13 left, and every email has its own token. It also checks the normal plan.
+- The staff alert claim built in step 7 uses the same "pick and lock first" shape.
+- Lesson: a test that passes is only as good as what it checks. For anything that runs at the same time, test the limits as well as the "only once" rule, and test the plan that breaks it, not only the one Postgres happens to pick today.
