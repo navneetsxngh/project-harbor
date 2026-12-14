@@ -218,6 +218,25 @@ The figures below come from a script run on `seed_people.csv`.
 - **Tests do not change the cap.** As decided in step 4, the cap in settings is never changed by the integration or browser tests, because every change is logged for good. The cap change, the log entry and "below today's opens works at once" are tested in pgTAP (`14_staff_console.test.sql`, rolled back). The browser test saves the cap with the value it already has, which goes through the real form and action and changes nothing.
 - **Tests clean up after themselves.** The Playwright test uses "E2E Console Test" (`e2e-console.test`), created once and kept; its requests, updates and their alerts are deleted afterwards. Log rows stay.
 
+## Jobs: how it is built (F6)
+
+Chosen by the product owner before the code (14 December 2026): the pay range is yearly, in whole US dollars; only drafts can be edited; statuses go Draft, then Published, then Closed, and a draft can also be closed; title, location, both pay figures and the description are always required, even on a draft.
+
+- **Who.** Owner, Admin and Recruiter create, edit, publish and close jobs for their own company. Staff (Staff admin and Operator) do the same for a customer they name. Hiring managers see their company's jobs and each job's history, and nothing else: the database refuses them (42501) and the pages give them no buttons.
+- **A job** has a title and a location (1 to 200 characters each), the lowest and highest yearly pay in whole US dollars (0 to 10,000,000, and the lowest can't be above the highest), and a description (1 to 5,000 characters). The database checks all of it, in the table and in the functions. Shown as "$120,000 – $150,000 a year".
+- **Statuses.** Draft, Published, Closed. Only a draft can be edited. A draft becomes Published only when the job board connector reports success. A draft or a published job can be closed; Closed is final, and nothing is ever deleted. A published job cannot be edited: close it and create a new one, so what went to the job board never changes behind its back.
+- **Publishing goes through the job board connector** (`src/lib/connectors/job-board.ts`), the same way as email. `public.job_board_posts` holds one row per job, ever (unique key), saved with its mode, which the database allows only as `test`. `public.publish_job` locks the job, then claims the post with a one-time token; the connector runs; `public.finish_job_post` records the answer once, with that token. A double click or a second person at the same time gets "already published" or "being published right now", never a second post.
+- **A safe failure.** When publishing, a checkbox "Test mode only: make this post fail on purpose" makes the test connector fail with "Failed on purpose (test mode). Nothing was posted." The job stays a Draft and shows Failed with the reason. "Try again" publishes again through the same row, without the checkbox unless it is ticked again. The number of tries is kept.
+- **Interrupted publishing.** If a post was claimed but never finished after 5 minutes, the next publish marks it Failed ("Interrupted before it was confirmed. In live mode, check the job board before trying again.") and then tries again. In test mode nothing can be posted twice. Chosen by Claude, not asked; a live connector would need to check the board first.
+- **Live mode is refused** with the reason, three times over: `connector_settings` can only store `test`, `set_connector_mode` refuses live with the reason, and the connector throws `LiveModeRefused` for anything but test mode.
+- **On screen.** A published job reads "Published · test mode, not posted to LinkedIn". No page says a job is live, and there is no link to LinkedIn.
+- **Closing does not call the job board.** In test mode nothing was posted, so there is nothing to take down. A live connector would also need to remove the post; that is not built. Chosen by Claude, not asked.
+- **Separation.** Row-level security shows a company only its own jobs, posts and history; staff see all. Customers write nothing directly: every change goes through a database function that checks the company and the role. Another company's job is "Job not found" (P0002).
+- **Log and history.** Every change is logged on the customer (`job.created`, `job.updated` with the old and new values, `job.published`, `job.publish_failed`, `job.closed`), with the mode where a connector ran. Staff are marked as Harbor staff with their name, as everywhere. The Owner and Admins see this in the activity log. Because Recruiters and Hiring managers cannot read the log, each job also has its own history (`public.job_events`), which every member of the company can read, with "Harbor staff" shown for staff. Customers cannot change or delete either.
+- **Where it shows.** "Jobs" in the menu for every company role and staff, a Jobs panel on home, and the customer workspace lists the customer's jobs with a form to create one for them. Staff see every customer's jobs on the Jobs page and create them from the customer's workspace.
+- **Tests clean up after themselves.** pgTAP rolls back. The integration test uses "Jobs Test A/B" (`it-jobs-a.test`, `it-jobs-b.test`) and the Playwright test uses "E2E Jobs Test" (`e2e-jobs.test`). Their jobs, posts and history are deleted before and after, through the local database URL. Log rows stay.
+- **One step 8 browser check changed with the feature.** `staff-console.spec.ts` checked that the workspace said "Jobs are not built yet". It now checks that the workspace has a Jobs panel.
+
 ## UI design (step 2b)
 
 - **Designs live in `design/harbor.pen`** (pen.dev) and are approved before the screens are built. Code follows the design's colours, type and parts.
@@ -227,7 +246,7 @@ The figures below come from a script run on `seed_people.csv`.
 - **Status colour always comes with words and an icon** (Do not contact, Blocked · Do not contact, Failed, Opened), so colour is never the only signal.
 - **Records left is shown in the rail** for the Owner and Admins only. Recruiters and Hiring managers cannot see usage, so they do not get the meter.
 - **Search never shows contact details or phone numbers.** A Do-not-contact person can still be opened, but is marked in the results before anyone pays for the record.
-- **Only features from the plan appear** (no Jobs, Reports, Referrals or API screens), and every person and company is made up.
+- **Only features from the plan appear** (no Reports, Referrals or API screens; Jobs were added after the Musts), and every person and company is made up.
 
 ## Activity log (F8)
 
