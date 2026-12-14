@@ -50,8 +50,8 @@ We cut staff console polish first, then the end-to-end tests down to one path. W
 ## Risks
 
 1. **Separation leaking through Supabase's automatic API.** Table access is locked down, and tests try direct access as every role.
-2. **The `service_role` key skips every separation rule.** Only creating or inviting users uses it, on the server. The seed script uses the local database URL. Every review checks for other uses.
-3. **Parallel requests passing the daily cap.** The check and the open run in one locked transaction, and a test fires parallel opens at 199.
+2. **The `service_role` key skips every separation rule.** It is not used anywhere. Invites and staff accounts are database rows created by the signed-in user, and the seed scripts use the local database URL. `npm run up` does not write the key to `.env.local`, and a test fails if any code reads it. If a later step needs it, only creating or inviting users may use it, on the server.
+3. **Parallel requests passing the daily cap.** The check and the open run in one locked transaction. A test sends 60 opens at once from two companies when 5 opens are left under the cap, and exactly 5 go through. Another sends 20 opens of the same person at once, and exactly 1 record is made.
 4. **Usage drifting from the real opens.** Usage counts from the same table the opens are written to.
 5. **A retry sending twice.** Recipients are unique per campaign and claimed before sending.
 6. **A slow first start or Docker trouble on Windows.** The README covers WSL2 and the wait.
@@ -65,5 +65,6 @@ We cut staff console polish first, then the end-to-end tests down to one path. W
 - **A fresh build session for each step,** starting from CLAUDE.md and a short prompt: the scope, the rules that apply, the tests to write first and what "done" means. In practice, steps 5 to 8 were done two to a session.
 - **Tests first** for every section 6 rule. The build session runs the tests and shows the output. Nothing is done until they pass.
 - **Small commits.** I approve each commit after the review session has checked it.
+- **What really happened from step 5 on.** The plan above was not followed exactly. From step 5, the build session committed and pushed each piece once its tests passed, and the review came after the push. Problems the review found were fixed in later commits (for example the campaign claim limit and the Confirm button in step 6). The build session also made some smaller choices itself, such as "new customers" meaning the last 7 days, the request limits (1 to 100 people, 5,000 characters of notes) and allowing request statuses to be skipped. It wrote each one in DECISIONS.md, but I did not choose them before the code was written.
 - **A written record.** Mistakes go into AI_REVIEW.md, hand changes into HAND_EDITS.md, and every session is exported unedited to `/claude-sessions`.
 - **The change request** goes to the review session first, to work out its effect on the schema, tests and hours, and PLAN.md and DECISIONS.md are updated before building.

@@ -39,7 +39,7 @@ These are on purpose or not built yet. Each one is explained in DECISIONS.md.
 
 **Gaps in the tests and the setup**
 
-- Rules 6.3 (no stored passwords) and 6.8 (no secrets in the repository) have no automated test. They hold today (sign-in is Supabase Auth only, no table has a password column, and `.env*` files except `.env.example` are ignored by git), but nothing fails if that changes. Rule 6.9 (one command on a clean machine) was checked by hand.
+- Rule 6.9 (one command on a clean machine) was checked by hand, not by an automated test. Rules 6.3 (no stored passwords) and 6.8 (no secrets in the repository) are tested: pgTAP `15_no_passwords` and Vitest `secrets`.
 - The tests run against the same local database as the app. They leave their own test companies (`it-*.test`, `e2e-*.test`) and log rows behind, because log rows can never be deleted. `npm run db:reset` followed by `npm run up` gives a clean database.
 - A customer calling the API directly could claim its own company's staff alert and never finish it. The alert then shows as Failed after 5 minutes. The request itself stays in the staff queue.
 - The end-to-end tests use the installed Google Chrome.

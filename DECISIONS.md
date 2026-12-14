@@ -255,10 +255,11 @@ The figures below come from a script run on `seed_people.csv`.
 - Sign-in uses Supabase Auth, which is the managed login provider. The browser sends the password straight to Supabase Auth. Our code never receives, hashes or stores a password, and none of our tables has a password column.
 - When running locally, Supabase Auth keeps its password hashes in its own `auth` schema inside the same PostgreSQL container. We do not own or touch those tables. In production the same service runs as a managed provider.
 - Section 7 says the production login provider is not decided, so all login code sits in one small module that can be swapped later.
+- **Tested** in `15_no_passwords.test.sql` (pgTAP). "Our" tables are every schema that is not PostgreSQL's or Supabase's own, so a schema added later is checked too. No column may be named like a password, passcode or password hash, and no text value in any of our tables may look like a password hash (bcrypt, argon2, scrypt, pbkdf2, crypt-style SHA). Supabase's own `auth` schema is left out, because that is the managed provider's store. We checked that both parts fail: a `public.companies.admin_password` column fails the first, and a bcrypt-shaped value in a table fails the second.
 
 ## The service_role key
 
-The Supabase `service_role` key skips every separation rule. Normal app requests never use it. It is used only for creating or inviting users, and only on the server. It is never sent to the browser and never stored in the repository. The seed script does not use it; it connects with the local database URL, only for seeding.
+The Supabase `service_role` key skips every separation rule. **Nothing in this build uses it.** Invites and staff accounts are database rows created by the signed-in Owner, Admin or Staff admin, so creating or inviting users never needed it (see step 2). The seed scripts connect with the local database URL, only for seeding. So `npm run up` no longer writes the key to `.env.local`, and `.env.example` explains why it is not listed. A test fails if any file in `src`, `scripts` or `tests` reads it. The database grants the `service_role` role only what step 1 lists, and the separation tests still check it, because the key exists in every Supabase project even when we do not use it. If a later step ever needs it, only creating or inviting users may use it, on the server, never sent to the browser.
 
 ## Local setup (step 1, setup part)
 
@@ -268,7 +269,14 @@ The Supabase `service_role` key skips every separation rule. Normal app requests
 - **No automatic API access for new tables.** `auto_expose_new_tables` is off. Each table must be granted to the API roles on purpose, in a migration, next to its row-level security rules.
 - **Not using the CLI's "experimental stack".** The CLI offers a newer, faster local stack. It is marked experimental, so we use the standard one.
 - **`npm run up` is a Node script** (`scripts/up.mjs`) with no shell commands, so it runs the same on Windows, macOS and Linux. It checks Docker before starting and stops with a clear message if Docker is not running.
-- **`.env.local` is generated** by `npm run up` from the running local stack every time. It holds the server-only secret key, never with a `NEXT_PUBLIC_` prefix. `.env.example` lists the names with placeholder values.
+- **`.env.local` is generated** by `npm run up` from the running local stack every time. It holds the API URL, the browser-safe publishable key, the mail catcher URL and the local database URL. It does not hold the `service_role` key, because nothing uses it. `.env.example` lists the names with placeholder values.
+
+## No secrets in the repository (6.8)
+
+- `.env` and every `.env.*` file are ignored by git, except `.env.example`, which holds placeholders only.
+- **Tested** in `tests/unit/secrets.test.ts` (Vitest). It reads every file in git's index (`git ls-files`), so a file that was only `git add`-ed is caught before it is committed. It fails on a tracked `.env` or key file (`.pem`, `.key`, `id_rsa` and similar), on anything shaped like a real key (Supabase keys and JWTs, private key blocks, AWS, GitHub, Anthropic, OpenAI, Stripe, Slack and Google keys), on a database URL with a real password, and on a `.env`-style `NAME=value` line for a secret with a real value. It also checks that git ignores `.env` files but not `.env.example`, that `.env.example` holds placeholders only, and that no code reads the `service_role` key. Its own fake keys are put together at run time, so the test file holds none.
+- **The shared test password is not treated as a secret.** The test accounts' password is in `scripts/seed-accounts.mjs` and README.md. It only works on the local test stack (see step 2), so the scanner does not flag it. It only checks `.env`-style lines, not code such as `const X = "..."`.
+- We checked that it fails: staging a file with a fake Supabase secret key and a `.env.demo` file made it fail with both named, and it passed again once they were removed.
 
 ## Scope
 
