@@ -6,6 +6,7 @@
 import { canOpenContacts } from "@/lib/auth/access";
 import { getAccess } from "@/lib/auth/session";
 import { type OpenResult, isUuid, openErrorMessage, openOutcome } from "@/lib/contacts";
+import { dispatchStaffAlerts } from "@/lib/staff-alerts";
 import { createClient } from "@/lib/supabase/server";
 
 export type OpenState =
@@ -37,6 +38,10 @@ export async function openContact(personId: unknown, customerId: unknown): Promi
 
   const row = (data as OpenResult[] | null)?.[0];
   if (!row) return { ok: false, tone: "error", title: "Not opened", text: openErrorMessage(undefined) };
+
+  // At the cap the database saved one staff alert for the day; send it
+  // through the staff alert connector (test mode). The customer is not told.
+  if (row.status === "cap_reached") await dispatchStaffAlerts(supabase);
 
   // no_plan and cap_reached are refusals the customer can act on, not errors.
   const outcome = openOutcome(row.status);

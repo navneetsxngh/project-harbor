@@ -11,6 +11,7 @@ import { getAccess } from "@/lib/auth/session";
 import { type AddResult, addOutcome, campaignErrorMessage } from "@/lib/campaigns";
 import { isUuid } from "@/lib/contacts";
 import { runCampaignSend } from "@/lib/email-outbox";
+import { dispatchStaffAlerts } from "@/lib/staff-alerts";
 import { createClient } from "@/lib/supabase/server";
 
 export type CampaignState = { error?: { title: string; text: string }; ok?: string } | null;
@@ -88,6 +89,8 @@ export async function addToCampaign(_prev: CampaignState, form: FormData): Promi
   if (error) return fail("Not added", campaignErrorMessage(error.code, error.message));
   const result = (data as AddResult[] | null)?.[0];
   if (!result) return fail("Not added", campaignErrorMessage(undefined, undefined));
+  // At the cap the database saved one staff alert for the day: send it (test mode).
+  if (result.status === "cap_reached") await dispatchStaffAlerts(supabase);
   const outcome = addOutcome(result);
   if (!outcome.ok) return fail(outcome.title, outcome.text);
   revalidatePath("/", "layout");

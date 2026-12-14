@@ -15,7 +15,7 @@ export type Access =
   | { kind: "member"; userId: string; email: string; fullName: string | null; companyId: string; companyName: string; role: CompanyRole }
   | { kind: "staff"; userId: string; email: string; fullName: string | null; role: StaffRole };
 
-export type Area = "home" | "team" | "staff_accounts" | "search" | "usage" | "staff_charges" | "pay" | "campaigns";
+export type Area = "home" | "team" | "staff_accounts" | "search" | "usage" | "staff_charges" | "pay" | "campaigns" | "requests";
 
 export const COMPANY_ROLE_LABELS: Record<CompanyRole, string> = {
   owner: "Owner",
@@ -58,6 +58,10 @@ export function canEnter(access: Access, area: Area): boolean {
     case "campaigns":
       // Owner, Admin, Recruiter and staff (for a customer). Never Hiring managers.
       return access.kind === "staff" || (access.kind === "member" && access.role !== "hiring_manager");
+    case "requests":
+      // Every company role sees its company's requests (Hiring managers only
+      // view), and staff see every request. Row-level security decides which.
+      return access.kind === "member" || access.kind === "staff";
     case "pay":
       // A payment page shows one charge: the Owner and Admins of its company
       // (row-level security limits which), and staff.
@@ -78,6 +82,16 @@ export function canManageCharges(access: Access): boolean {
 /** Owner, Admin, Recruiter and staff (for a customer they pick). public.open_contact checks again. */
 export function canOpenContacts(access: Access): boolean {
   return canEnter(access, "search");
+}
+
+/** Owner, Admin, Recruiter and staff send requests and messages. Hiring managers only view. The database checks again. */
+export function canWriteRequests(access: Access): boolean {
+  return access.kind === "staff" || (access.kind === "member" && access.role !== "hiring_manager");
+}
+
+/** Only staff take requests, move their status and write internal notes. The database checks again. */
+export function canWorkRequests(access: Access): boolean {
+  return access.kind === "staff";
 }
 
 /** Roles this user may give in an invite. Nobody is ever invited as Owner. */

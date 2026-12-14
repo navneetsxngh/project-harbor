@@ -1,19 +1,28 @@
 import { roleLabel } from "@/lib/auth/access";
 import { formatCents } from "@/lib/contacts";
+import { statusLabel } from "@/lib/requests";
 
-type Details = Record<string, unknown> & { old?: Record<string, unknown>; new?: Record<string, unknown> };
+// old and new are the changed values: an object for most changes, or plain
+// text (a request status).
+type Details = Record<string, unknown> & { old?: Record<string, unknown> | string; new?: Record<string, unknown> | string };
+
+function part(v: Record<string, unknown> | string | undefined, key: string): unknown {
+  return v && typeof v === "object" ? v[key] : undefined;
+}
 
 /** One plain sentence for an activity log row. */
 export function describeLog(action: string, details: Details): string {
   const email = typeof details.email === "string" ? details.email : "";
   const role = typeof details.role === "string" ? roleLabel(details.role) : "";
-  const oldRole = typeof details.old?.role === "string" ? roleLabel(details.old.role) : "";
-  const newRole = typeof details.new?.role === "string" ? roleLabel(details.new.role) : "";
+  const oldRoleRaw = part(details.old, "role");
+  const newRoleRaw = part(details.new, "role");
+  const oldRole = typeof oldRoleRaw === "string" ? roleLabel(oldRoleRaw) : "";
+  const newRole = typeof newRoleRaw === "string" ? roleLabel(newRoleRaw) : "";
   switch (action) {
     case "company.created":
       return `Created the company ${String(details.name ?? "")} (${String(details.domain ?? "")})`;
     case "company.renamed":
-      return `Renamed the company from ${String(details.old?.name ?? "")} to ${String(details.new?.name ?? "")}`;
+      return `Renamed the company from ${String(part(details.old, "name") ?? "")} to ${String(part(details.new, "name") ?? "")}`;
     case "member.joined":
       return `${email} joined as ${role}${details.via === "invite" ? " (invited)" : ""}`;
     case "invite.created":
@@ -35,7 +44,7 @@ export function describeLog(action: string, details: Details): string {
       return `Opened the contact for ${String(details.name ?? "a person")}${title}`;
     }
     case "plan.status_changed":
-      return `Plan changed from ${planLabel(details.old?.plan_status)} to ${planLabel(details.new?.plan_status)}`;
+      return `Plan changed from ${planLabel(part(details.old, "plan_status"))} to ${planLabel(part(details.new, "plan_status"))}`;
     case "daily_cap.reached":
       return `Daily cap reached: ${String(details.opened_today ?? "")} new contacts opened today (cap ${String(details.cap ?? "")})`;
     case "charge.created":
@@ -58,9 +67,27 @@ export function describeLog(action: string, details: Details): string {
       return `Invite email to ${email}: sent · test mode, not delivered`;
     case "invite.email_failed":
       return `Invite email to ${email}: failed${typeof details.error === "string" && details.error ? ` (${details.error})` : ""}`;
+    case "request.created":
+      return `Sent a request: ${num(details.headcount)} × ${String(details.role_title ?? "")} in ${String(details.location ?? "")}`;
+    case "request.assigned":
+      return `Took the request for ${String(details.role_title ?? "")}`;
+    case "request.status_changed":
+      return `Moved the request for ${String(details.role_title ?? "")} from ${statusLabel(details.old)} to ${statusLabel(details.new)}`;
+    case "request.message":
+      return `Wrote a message on the request for ${String(details.role_title ?? "")}`;
+    case "request.internal_note":
+      return `Wrote an internal note on the request for ${String(details.role_title ?? "")} (staff only)`;
+    case "staff_alert.sent":
+      return `Staff alert for ${alertKind(details.kind)}: sent · test mode, not delivered`;
+    case "staff_alert.failed":
+      return `Staff alert for ${alertKind(details.kind)}: failed${typeof details.error === "string" && details.error ? ` (${details.error})` : ""}`;
     default:
       return action;
   }
+}
+
+function alertKind(v: unknown): string {
+  return v === "daily_cap_reached" ? "the daily cap" : v === "request_created" ? "a new request" : String(v ?? "");
 }
 
 function planLabel(v: unknown): string {
