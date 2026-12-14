@@ -1,7 +1,7 @@
 // The staff console in a real browser (step 8). The overview shows open
 // requests, new customers and records opened today against the cap, matching
 // the database. Staff open a customer's workspace (requests, campaigns, usage,
-// charges, activity; jobs plainly not built) and work inside it: a request
+// charges, activity, jobs) and work inside it: a request
 // sent there shows in the customer's log as Harbor staff, with the name.
 // Settings are for a Staff admin only; live mode is refused with the reason.
 // Then the screens on a phone.
@@ -98,14 +98,18 @@ test("staff open a customer's workspace and work inside it; the customer sees it
   for (const id of ["workspace-usage", "workspace-requests", "workspace-campaigns", "workspace-charges", "workspace-activity"]) {
     await expect(staff.getByTestId(id)).toBeVisible();
   }
-  await expect(staff.getByTestId("workspace-jobs")).toContainText("Jobs are not built yet");
+  // Jobs (F6) are built: the workspace lists the customer's jobs and has a form to create one.
+  await expect(staff.getByTestId("workspace-jobs")).toBeVisible();
+  await expect(staff.getByTestId("new-job")).toBeVisible();
   await expect(staff.getByTestId("workspace-notice")).toContainText("logged on E2E Console Test's account as Harbor staff");
   await expect(staff.getByRole("link", { name: `Search people for ${NAME}` })).toHaveAttribute("href", `/search?customer=${company}`);
 
   // Send a request inside the customer's account.
-  await staff.getByLabel("Role to hire").fill("E2E Console CFO");
-  await staff.getByLabel("Location").fill("Austin, TX");
-  await staff.getByRole("button", { name: "Send request" }).click();
+  // The workspace also has a job form with its own Location field, so stay inside the request form.
+  const requestForm = staff.getByTestId("new-request");
+  await requestForm.getByLabel("Role to hire").fill("E2E Console CFO");
+  await requestForm.getByLabel("Location").fill("Austin, TX");
+  await requestForm.getByRole("button", { name: "Send request" }).click();
   await expect(staff).toHaveURL(/\/requests\/[0-9a-f-]{36}\?sent=1/);
   await expect(staff.locator("h1")).toHaveText("1 × E2E Console CFO");
   await expect(staff.locator(".lead")).toContainText("by Olly Operator (Harbor staff)");
