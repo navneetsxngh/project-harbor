@@ -38,7 +38,9 @@ That is normal. Nothing is broken.
 - **Start Docker Desktop first** and wait until it says the engine is running. If it is not running, `npm run up` stops and tells you so.
 - **The first `npm run up` downloads the Supabase images**, about 2 GB on disk. Depending on your connection this can take several minutes, and the output may sit on one line for a while.
 - **Each page is slow the first time you open it** (several seconds, sometimes more on Windows), because the app is running in development mode and builds each page on first use. After that it is quick.
+- After the first time, `npm run up` takes under a minute.
 - If you just installed Docker Desktop and the terminal cannot find `docker`, `npm run up` finds Docker Desktop's copy itself.
+- Two things in the output look odd but are expected: the line `no files matched pattern: supabase/seed.sql` (the seed is loaded by `npm run up` instead), and a block of local Supabase keys. Those keys are the Supabase CLI's standard local keys and only work on your machine.
 
 ## Test accounts
 
