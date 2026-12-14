@@ -15,7 +15,7 @@ export type Access =
   | { kind: "member"; userId: string; email: string; fullName: string | null; companyId: string; companyName: string; role: CompanyRole }
   | { kind: "staff"; userId: string; email: string; fullName: string | null; role: StaffRole };
 
-export type Area = "home" | "team" | "staff_accounts" | "search" | "usage" | "staff_charges" | "pay" | "campaigns" | "requests" | "staff_console" | "staff_settings";
+export type Area = "home" | "team" | "staff_accounts" | "search" | "usage" | "staff_charges" | "pay" | "campaigns" | "requests" | "jobs" | "staff_console" | "staff_settings";
 
 export const COMPANY_ROLE_LABELS: Record<CompanyRole, string> = {
   owner: "Owner",
@@ -62,6 +62,10 @@ export function canEnter(access: Access, area: Area): boolean {
       // Every company role sees its company's requests (Hiring managers only
       // view), and staff see every request. Row-level security decides which.
       return access.kind === "member" || access.kind === "staff";
+    case "jobs":
+      // Every company role sees its company's jobs (Hiring managers only
+      // view), and staff see every job. Row-level security decides which.
+      return access.kind === "member" || access.kind === "staff";
     case "staff_console":
       // The overview, the customer list and each customer's workspace.
       return access.kind === "staff";
@@ -92,6 +96,11 @@ export function canOpenContacts(access: Access): boolean {
 
 /** Owner, Admin, Recruiter and staff send requests and messages. Hiring managers only view. The database checks again. */
 export function canWriteRequests(access: Access): boolean {
+  return access.kind === "staff" || (access.kind === "member" && access.role !== "hiring_manager");
+}
+
+/** Owner, Admin, Recruiter and staff (for a customer) create, edit, publish and close jobs. Hiring managers only view. The database checks again. */
+export function canWriteJobs(access: Access): boolean {
   return access.kind === "staff" || (access.kind === "member" && access.role !== "hiring_manager");
 }
 

@@ -1,5 +1,6 @@
 import { roleLabel } from "@/lib/auth/access";
 import { formatCents } from "@/lib/contacts";
+import { jobLogText } from "@/lib/jobs";
 import { statusLabel } from "@/lib/requests";
 
 // old and new are the changed values: an object for most changes, or plain
@@ -84,7 +85,7 @@ export function describeLog(action: string, details: Details): string {
     case "staff_alert.failed":
       return `Staff alert for ${alertKind(details.kind)}: failed${typeof details.error === "string" && details.error ? ` (${details.error})` : ""}`;
     default:
-      return action;
+      return jobLogText(action, details) ?? action;
   }
 }
 
