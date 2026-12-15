@@ -61,7 +61,7 @@ Acme has an active plan, so it can open contacts. Globex has no plan, so it can 
 
 ## A short walkthrough
 
-1. **Search.** Sign in as `recruiter@acme.test`. Open Search, type `CFO`, city `Dallas`, state `TX`. You see Chief Financial Officers and Interim CFOs, each person once. People marked Do not contact have a badge.
+1. **Search.** Sign in as `recruiter@acme.test`. Open Search, type `CFO` (or click the job title box and pick it from the list), pick state `TX`, then city `Dallas`. You see Chief Financial Officers and Interim CFOs, each person once. People marked Do not contact have a badge.
 2. **Open a contact.** Press Show contact on someone. You see their email and a direct number, or "No direct number available". You never see a mobile number. Opening the same person again is free.
 3. **Run a campaign.** Tick a few people, including one marked Do not contact, and add them to a new campaign. Write the email and send it. Each person shows "Sent · test mode, not delivered", and the Do not contact person shows Blocked with the reason.
 4. **Check usage.** Sign in as `owner@acme.test` and open Usage and plan. The records used match what you opened. Try the same as `owner@globex.test`: search works, but Show contact says there is no active plan.
