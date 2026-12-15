@@ -1,7 +1,7 @@
 // Reading the search form and page number from the URL (DECISIONS.md,
 // "Seed loader and search"). The database applies the same rules again.
 import { describe, expect, it } from "vitest";
-import { pageHref, parsePage, readCustomer, readSearch } from "@/lib/search";
+import { canonicalCity, cityAfterStateChange, cityChoices, matchTitles, pageHref, parsePage, readCustomer, readSearch } from "@/lib/search";
 
 describe("parsePage", () => {
   it("reads a normal page number", () => {
@@ -66,5 +66,82 @@ describe("the customer staff work for (step 4)", () => {
     expect(pageHref({ title: "CFO", city: "", state: "" }, 2, "00000000-0000-0000-0000-0000000000a8")).toBe(
       "/search?title=CFO&customer=00000000-0000-0000-0000-0000000000a8&page=2",
     );
+  });
+});
+
+// The search form lists (DECISIONS.md, "Search form lists"). The lists come
+// from the database; these helpers only filter what is shown.
+describe("city choices", () => {
+  const cities = [
+    { state: "TX", city: "Dallas" },
+    { state: "TX", city: "Houston" },
+    { state: "IL", city: "Chicago" },
+    { state: "MO", city: "Springfield" },
+    { state: "IL", city: "Springfield" },
+  ];
+
+  it("shows only the picked state's cities, by name", () => {
+    expect(cityChoices(cities, "TX")).toEqual([
+      { value: "Dallas", label: "Dallas" },
+      { value: "Houston", label: "Houston" },
+    ]);
+  });
+
+  it("shows every city with its state when no state is picked, once per name", () => {
+    expect(cityChoices(cities, "")).toEqual([
+      { value: "Chicago", label: "Chicago, IL" },
+      { value: "Dallas", label: "Dallas, TX" },
+      { value: "Houston", label: "Houston, TX" },
+      { value: "Springfield", label: "Springfield, IL or MO" },
+    ]);
+  });
+
+  it("shows nothing for a state with no cities", () => {
+    expect(cityChoices(cities, "ZZ")).toEqual([]);
+  });
+
+  it("clears the city when the new state does not have it", () => {
+    expect(cityAfterStateChange(cities, "IL", "Dallas")).toBe("");
+    expect(cityAfterStateChange(cities, "TX", "Dallas")).toBe("Dallas");
+    expect(cityAfterStateChange(cities, "MO", "Springfield")).toBe("Springfield");
+  });
+
+  it("keeps the city when the state goes back to any state", () => {
+    expect(cityAfterStateChange(cities, "", "Dallas")).toBe("Dallas");
+  });
+
+  it("matches an old link's city to the list, ignoring case and spaces", () => {
+    expect(canonicalCity(cities, "TX", " dallas ")).toBe("Dallas");
+    expect(canonicalCity(cities, "", "HOUSTON")).toBe("Houston");
+  });
+
+  it("keeps an old link's city as typed when it is not in the list, so the form shows what was searched", () => {
+    expect(canonicalCity(cities, "TX", "Dalas")).toBe("Dalas");
+    expect(canonicalCity(cities, "IL", "Dallas")).toBe("Dallas");
+    expect(canonicalCity(cities, "", "")).toBe("");
+  });
+});
+
+describe("title suggestions", () => {
+  const titles = ["CFO", "Chief Financial Officer", "Chief Financial Officer (CFO)", "COO", "HR Manager", "Interim CFO", "Office Manager"];
+
+  it("shows the whole list for an empty box", () => {
+    expect(matchTitles(titles, "")).toEqual(titles);
+    expect(matchTitles(titles, "   ")).toEqual(titles);
+  });
+
+  it("shows titles that contain what was typed, ignoring case and extra spaces", () => {
+    expect(matchTitles(titles, "cfo")).toEqual(["CFO", "Chief Financial Officer (CFO)", "Interim CFO"]);
+    expect(matchTitles(titles, "chief   fin")).toEqual(["Chief Financial Officer", "Chief Financial Officer (CFO)"]);
+    expect(matchTitles(titles, "manag")).toEqual(["HR Manager", "Office Manager"]);
+  });
+
+  it("treats symbols as plain text", () => {
+    expect(matchTitles(titles, "(cfo")).toEqual(["Chief Financial Officer (CFO)"]);
+    expect(matchTitles(titles, ".*")).toEqual([]);
+  });
+
+  it("shows nothing when nothing matches", () => {
+    expect(matchTitles(titles, "astronaut")).toEqual([]);
   });
 });

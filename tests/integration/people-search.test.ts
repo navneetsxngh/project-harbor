@@ -185,6 +185,58 @@ describe("search through the API, called directly", () => {
   });
 });
 
+describe("the lists behind the search form, through the API", () => {
+  type City = { state: string; city: string };
+
+  it("lists every city with its state, only from people who show up in search", async () => {
+    const { data, error } = await recruiter.rpc("search_cities");
+    expect(error).toBeNull();
+    const want = await sql`
+      select distinct state, city from public.people where has_email and city is not null order by state, city`;
+    expect(data as City[]).toEqual(want.map((r) => ({ state: r.state, city: r.city })));
+    for (const row of data as City[]) expect(Object.keys(row).sort()).toEqual(["city", "state"]);
+    expect((data as City[]).filter((c) => c.state === "TX").map((c) => c.city)).toEqual(["Dallas", "Houston"]);
+  });
+
+  it("lists every title in search, plus CFO and COO", async () => {
+    const { data, error } = await recruiter.rpc("search_titles");
+    expect(error).toBeNull();
+    const titles = data as string[];
+    const real = await sql`select distinct title from public.people where has_email and title is not null`;
+    for (const r of real) expect(titles).toContain(r.title);
+    expect(titles).toContain("CFO");
+    expect(titles).toContain("COO");
+    expect(titles).toHaveLength(real.length + 1); // COO is the only short form nobody has as a title
+  });
+
+  it("never suggests anything that finds nobody, and CFO and COO find the right people", async () => {
+    const total = async (args: Search) => ((await search(recruiter, args)).data as Row[])[0]?.total_count ?? 0;
+    for (const title of (await recruiter.rpc("search_titles")).data as string[]) {
+      expect(await total({ p_title: title }), title).toBeGreaterThan(0);
+    }
+    for (const c of (await recruiter.rpc("search_cities")).data as City[]) {
+      expect(await total({ p_city: c.city, p_state: c.state }), `${c.city}, ${c.state}`).toBeGreaterThan(0);
+    }
+    const [want] = await sql`
+      select count(*) filter (where title in ('CFO', 'Chief Financial Officer', 'Chief Financial Officer (CFO)', 'Interim CFO'))::int as cfo,
+             count(*) filter (where title = 'Chief Operating Officer')::int as coo
+      from public.people where has_email`;
+    expect(await total({ p_title: "CFO" })).toBe(want.cfo);
+    expect(await total({ p_title: "COO" })).toBe(want.coo);
+  });
+
+  it("refuses a Hiring manager and anyone not signed in", async () => {
+    for (const fn of ["search_cities", "search_titles"]) {
+      const hm = await hiringManager.rpc(fn);
+      expect(hm.data, fn).toBeNull();
+      expect(hm.error?.code, fn).toBe("42501");
+      const anon = await client().rpc(fn);
+      expect(anon.data, fn).toBeNull();
+      expect(anon.error, fn).not.toBeNull();
+    }
+  });
+});
+
 describe("speed on the full data (F3: under 2 seconds)", () => {
   it("answers every search in under 2 seconds", async () => {
     const cases: [string, Search][] = [
@@ -211,6 +263,12 @@ describe("speed on the full data (F3: under 2 seconds)", () => {
     const start = performance.now();
     const states = await recruiter.rpc("search_states");
     timings.push({ search: "state list", ms: Math.round(performance.now() - start), total: (states.data as unknown[]).length });
+    for (const fn of ["search_cities", "search_titles"]) {
+      const t0 = performance.now();
+      const list = await recruiter.rpc(fn);
+      expect(list.error, fn).toBeNull();
+      timings.push({ search: fn, ms: Math.round(performance.now() - t0), total: (list.data as unknown[]).length });
+    }
 
     console.log("\nSearch timings through the API, full data (ms):");
     console.table(timings);

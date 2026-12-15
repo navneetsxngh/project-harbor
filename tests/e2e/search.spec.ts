@@ -4,9 +4,16 @@
 // server. Screenshots for desktop and phone go to test-results/.
 // Needs `npm run up` (seed loaded) first.
 import { type Page, expect, test } from "@playwright/test";
+import postgres from "postgres";
 
 const BASE = "http://localhost:3000";
 let TEST_PASSWORD = "";
+// Read only: used to know what the lists should hold on the seed data.
+const sql = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
+
+test.afterAll(async () => {
+  await sql.end();
+});
 
 // The seed script is an ES module; Playwright loads specs as CommonJS, so it
 // is imported dynamically. The password is the documented local test one.
@@ -32,9 +39,12 @@ async function expectNoContactDetails(page: Page) {
 }
 
 async function search(page: Page, { title = "", city = "", state = "" }) {
-  await page.getByLabel("Job title").fill(title);
-  await page.getByLabel("City").fill(city);
+  const box = page.getByRole("combobox", { name: "Job title" });
+  await box.fill(title);
+  await box.press("Tab"); // closes the suggestions without picking one
+  // State first: changing the state clears a city that is not in it.
   await page.getByLabel("State").selectOption(state);
+  await page.getByLabel("City").selectOption(city);
   const start = Date.now();
   await page.getByRole("button", { name: "Search", exact: true }).click();
   // Old results stay on screen while the new ones load, so wait for the new
@@ -132,7 +142,7 @@ test("the button says Searching… while results load", async ({ page }) => {
     await new Promise((r) => setTimeout(r, 1200));
     await route.continue();
   });
-  await page.getByLabel("Job title").fill("Controller");
+  await page.getByRole("combobox", { name: "Job title" }).fill("Controller");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByRole("button", { name: "Searching…" })).toBeDisabled();
   await page.screenshot({ path: "test-results/search-loading.png" });
@@ -156,6 +166,17 @@ test("search works on a phone: cards, no sideways scrolling", async ({ browser }
   expect(box!.height).toBeGreaterThanOrEqual(44);
   await expectNoContactDetails(page);
   await page.screenshot({ path: "test-results/search-phone.png", fullPage: false });
+  // Tapping the job title shows the suggestions, each big enough to tap.
+  await page.getByRole("combobox", { name: "Job title" }).fill("");
+  await page.getByRole("combobox", { name: "Job title" }).tap();
+  const list = page.getByRole("listbox", { name: "Job title suggestions" });
+  await expect(list).toBeVisible();
+  const option = await list.getByRole("option").first().boundingBox();
+  expect(option!.height).toBeGreaterThanOrEqual(44);
+  const cityBox = await page.getByLabel("City").boundingBox();
+  expect(cityBox!.height).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.screenshot({ path: "test-results/search-phone-title-list.png", fullPage: false });
   await page.getByTestId("search-results").screenshot({ path: "test-results/search-phone-results.png" });
   await context.close();
 });
@@ -167,4 +188,149 @@ test("a Hiring manager cannot search: no link, and the server turns them away", 
   await expect(page.getByText("Not available for your role")).toBeVisible();
   await expect(page.getByRole("search")).toHaveCount(0);
   await expect(page.getByTestId("person")).toHaveCount(0);
+});
+
+// The search form lists (DECISIONS.md, "Search form lists"). They help people
+// pick; search itself matches exactly as before.
+function titleBox(page: Page) {
+  return page.getByRole("combobox", { name: "Job title" });
+}
+function suggestions(page: Page) {
+  return page.getByRole("listbox", { name: "Job title suggestions" });
+}
+async function expectNothingHighlighted(page: Page) {
+  await expect(suggestions(page).locator('[role="option"][aria-selected="true"]')).toHaveCount(0);
+  expect(await titleBox(page).getAttribute("aria-activedescendant")).toBeNull();
+}
+async function waitForSearch(page: Page, title: string) {
+  await page.waitForURL((url) => url.pathname === "/search" && url.searchParams.get("title") === title);
+  await expect(page.getByRole("button", { name: "Search", exact: true })).toBeEnabled();
+  await expect(page.getByTestId("search-results").or(page.getByTestId("search-empty"))).toBeVisible();
+}
+async function shownTitles(page: Page) {
+  return new Set(await page.locator('[data-testid="person"] td[data-label="Title"]').allInnerTexts());
+}
+
+test("job title: the whole list on click, Enter searches what was typed, arrows pick a suggestion", async ({ page }) => {
+  const real = await sql`select distinct title from public.people where has_email and title is not null`;
+  const [want] = await sql`
+    select count(*) filter (where title in ('CFO', 'Chief Financial Officer', 'Chief Financial Officer (CFO)', 'Interim CFO'))::int as cfo
+    from public.people where has_email`;
+
+  await signIn(page, "recruiter@acme.test");
+  await page.goto(`${BASE}/search`);
+  const box = titleBox(page);
+  const list = suggestions(page);
+
+  // Clicking into the empty box shows every title, plus CFO and COO, with
+  // nothing highlighted.
+  await expect(list).toBeHidden();
+  await box.click();
+  await expect(list).toBeVisible();
+  const all = await list.getByRole("option").allInnerTexts();
+  expect(new Set(all)).toEqual(new Set([...real.map((r) => r.title as string), "COO"]));
+  expect(all).toContain("CFO");
+  await expectNothingHighlighted(page);
+  await page.screenshot({ path: "test-results/search-title-list.png" });
+
+  // Typing filters the list, still with nothing highlighted, and Enter
+  // searches exactly what was typed.
+  await box.fill("CFO");
+  await expect(list.getByRole("option")).toHaveText(["CFO", "Chief Financial Officer (CFO)", "Interim CFO"]);
+  await expectNothingHighlighted(page);
+  await box.press("Enter");
+  await waitForSearch(page, "CFO");
+  await expect(box).toHaveValue("CFO");
+  await expect(page.getByTestId("search-results").getByRole("heading")).toHaveText(`${want.cfo} people`);
+  for (const t of await shownTitles(page)) expect(t).toMatch(/^(CFO|Chief Financial Officer|Chief Financial Officer \(CFO\)|Interim CFO)$/);
+
+  // Arrow keys move through the suggestions; Enter then picks one into the
+  // box without searching. Escape closes the list and keeps the text.
+  await box.fill("chief fin");
+  await expect(list.getByRole("option")).toHaveText(["Chief Financial Officer", "Chief Financial Officer (CFO)"]);
+  await box.press("ArrowDown");
+  await expect(list.getByRole("option", { name: "Chief Financial Officer", exact: true })).toHaveAttribute("aria-selected", "true");
+  await box.press("ArrowDown");
+  await box.press("ArrowUp");
+  await box.press("ArrowDown");
+  const second = list.getByRole("option", { name: "Chief Financial Officer (CFO)" });
+  await expect(second).toHaveAttribute("aria-selected", "true");
+  await expect(box).toHaveAttribute("aria-activedescendant", (await second.getAttribute("id"))!);
+  await box.press("Enter");
+  await expect(box).toHaveValue("Chief Financial Officer (CFO)");
+  await expect(list).toBeHidden();
+  await expect(page).toHaveURL(/title=CFO&/); // picking did not search
+  await box.press("Enter");
+  await waitForSearch(page, "Chief Financial Officer (CFO)");
+  await expect(page.getByTestId("search-results").getByRole("heading")).toHaveText(`${want.cfo} people`);
+
+  await box.fill("manag");
+  await expect(list).toBeVisible();
+  await box.press("Escape");
+  await expect(list).toBeHidden();
+  await expect(box).toHaveValue("manag");
+
+  // Part of a title, typed and not picked, finds the same people as before.
+  await box.fill("manager");
+  await box.press("Enter");
+  await waitForSearch(page, "manager");
+  for (const t of await shownTitles(page)) expect(t).toMatch(/\bManager\b/);
+
+  // COO, picked with the mouse, finds Chief Operating Officers.
+  await box.fill("");
+  await box.click();
+  await list.getByRole("option", { name: "COO", exact: true }).click();
+  await expect(box).toHaveValue("COO");
+  await expect(list).toBeHidden();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await waitForSearch(page, "COO");
+  expect(await shownTitles(page)).toEqual(new Set(["Chief Operating Officer"]));
+});
+
+test("city is a dropdown that follows the state", async ({ page }) => {
+  const cities = await sql`select distinct city from public.people where has_email and city is not null`;
+  await signIn(page, "recruiter@acme.test");
+  await page.goto(`${BASE}/search`);
+  const city = page.getByLabel("City");
+  const state = page.getByLabel("State");
+
+  // Any state: every city, with its state.
+  await expect(city).toHaveValue("");
+  await expect(city.locator("option")).toHaveCount(cities.length + 1);
+  await expect(city.locator("option").first()).toHaveText("Any city");
+  await expect(city.locator('option[value="Dallas"]')).toHaveText("Dallas, TX");
+
+  // A state shows only its cities.
+  await state.selectOption("TX");
+  await expect(city.locator("option")).toHaveText(["Any city", "Dallas", "Houston"]);
+  await city.selectOption("Dallas");
+
+  // A city that is not in the new state is cleared; one that is stays.
+  await state.selectOption("IL");
+  await expect(city).toHaveValue("");
+  await expect(city.locator("option")).toHaveText(["Any city", "Chicago"]);
+  await state.selectOption("");
+  await city.selectOption("Chicago");
+  await state.selectOption("IL");
+  await expect(city).toHaveValue("Chicago");
+
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.waitForURL((url) => url.searchParams.get("city") === "Chicago" && url.searchParams.get("state") === "IL");
+  await expect(page.getByTestId("search-results")).toBeVisible();
+  for (const loc of await page.locator('[data-testid="person"] td[data-label="Location"]').allInnerTexts()) {
+    expect(loc).toContain("Chicago");
+  }
+});
+
+test("old search links still open: a city in any case, and a city that is not in the list", async ({ page }) => {
+  await signIn(page, "recruiter@acme.test");
+
+  await page.goto(`${BASE}/search?title=CFO&city=dallas&state=TX`);
+  await expect(page.getByLabel("City")).toHaveValue("Dallas");
+  await expect(titleBox(page)).toHaveValue("CFO");
+  await expect(page.getByTestId("search-results").getByRole("heading")).toHaveText("51 people");
+
+  await page.goto(`${BASE}/search?city=Dalas&state=TX`);
+  await expect(page.getByLabel("City")).toHaveValue("Dalas");
+  await expect(page.getByTestId("search-empty")).toContainText("No people match");
 });
