@@ -1759,3 +1759,58 @@ textarea:focus {
   overflow-wrap: anywhere;
   margin: 0;
 }
+
+/* ---------- Job title suggestions (search form) ---------- */
+.combobox {
+  position: relative;
+}
+
+.combo-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  max-height: 320px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-control);
+}
+
+.combo-list[hidden] {
+  display: none;
+}
+
+.combo-option {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: 14px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.combo-option:hover {
+  background: var(--surface-sunken);
+}
+
+.combo-option[aria-selected="true"] {
+  background: var(--accent-wash);
+  color: var(--accent-hover);
+  font-weight: 600;
+}
+
+@media (max-width: 899px) {
+  .combo-option {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .combo-list {
+    max-height: 264px;
+  }
+}

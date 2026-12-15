@@ -52,3 +52,68 @@ export function pageHref(q: SearchInput, page: number, customer = ""): string {
   params.set("page", String(page));
   return `/search?${params.toString()}`;
 }
+
+// ---------------------------------------------------------------------------
+// Search form lists (DECISIONS.md, "Search form lists"). The lists come from
+// the database (public.search_cities, public.search_titles); these only
+// choose what to show. Search itself still matches exactly what is sent.
+// ---------------------------------------------------------------------------
+
+export type CityOption = { state: string | null; city: string };
+export type Choice = { value: string; label: string };
+
+function norm(v: string): string {
+  return v.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+function byName(a: string, b: string): number {
+  return a.localeCompare(b, "en-US", { sensitivity: "base" });
+}
+
+/** The city dropdown: the picked state's cities, or every city with its state. */
+export function cityChoices(cities: CityOption[], state: string): Choice[] {
+  if (state) {
+    return cities
+      .filter((c) => c.state === state)
+      .map((c) => c.city)
+      .sort(byName)
+      .map((city) => ({ value: city, label: city }));
+  }
+  const states = new Map<string, { city: string; states: Set<string> }>();
+  for (const c of cities) {
+    const key = norm(c.city);
+    const entry = states.get(key) ?? { city: c.city, states: new Set<string>() };
+    if (c.state) entry.states.add(c.state);
+    states.set(key, entry);
+  }
+  return [...states.values()]
+    .sort((a, b) => byName(a.city, b.city))
+    .map(({ city, states: s }) => {
+      const list = [...s].sort();
+      const where = list.length <= 1 ? list.join("") : `${list.slice(0, -1).join(", ")} or ${list.at(-1)}`;
+      return { value: city, label: where ? `${city}, ${where}` : city };
+    });
+}
+
+/**
+ * The city shown for a search: the list's spelling when it is in the list
+ * (ignoring case and spaces), otherwise as typed, so an old link still shows
+ * what was searched.
+ */
+export function canonicalCity(cities: CityOption[], state: string, city: string): string {
+  if (!norm(city)) return "";
+  return cityChoices(cities, state).find((c) => norm(c.value) === norm(city))?.value ?? city;
+}
+
+/** After the state changes: keep the city only if the new state has it. */
+export function cityAfterStateChange(cities: CityOption[], state: string, city: string): string {
+  if (!state) return city;
+  return cityChoices(cities, state).find((c) => norm(c.value) === norm(city))?.value ?? "";
+}
+
+/** Titles to suggest: all of them for an empty box, otherwise those containing the text. */
+export function matchTitles(titles: string[], typed: string): string[] {
+  const t = norm(typed);
+  if (!t) return titles;
+  return titles.filter((title) => norm(title).includes(t));
+}

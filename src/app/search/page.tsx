@@ -7,7 +7,7 @@ import { SearchForm } from "@/components/SearchForm";
 import { EmptyState, Notice, PageHead, Panel } from "@/components/ui";
 import type { Access } from "@/lib/auth/access";
 import { requireSignedIn } from "@/lib/auth/session";
-import { pageHref, readCustomer, readSearch, type SearchQuery } from "@/lib/search";
+import { type CityOption, pageHref, readCustomer, readSearch, type SearchQuery } from "@/lib/search";
 import { createClient } from "@/lib/supabase/server";
 
 // People search (F3). Everything runs as the signed-in user: the database
@@ -51,8 +51,16 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const params = await searchParams;
   const q = readSearch(params);
   const supabase = await createClient();
-  const states = await supabase.rpc("search_states");
+  // The form's lists, from the database with the same role check as search.
+  // A list that fails to load only turns its field back into a text box.
+  const [states, cities, titles] = await Promise.all([
+    supabase.rpc("search_states"),
+    supabase.rpc("search_cities"),
+    supabase.rpc("search_titles"),
+  ]);
   const stateList = (states.data as string[] | null) ?? [];
+  const cityList = cities.error ? null : ((cities.data as CityOption[] | null) ?? []);
+  const titleList = titles.error ? null : ((titles.data as string[] | null) ?? []);
 
   // Staff: the customer list (staff can read every company) and the one picked.
   let customers: Customer[] = [];
@@ -79,7 +87,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       {access.kind === "staff" && <CustomerPicker customers={customers} picked={openFor} q={q} />}
 
       <Panel className="search-panel">
-        <SearchForm key={key} initial={q} states={stateList} customer={access.kind === "staff" ? openFor?.companyId ?? "" : ""} />
+        <SearchForm key={key} initial={q} states={stateList} cities={cityList} titles={titleList} customer={access.kind === "staff" ? openFor?.companyId ?? "" : ""} />
         {states.error && (
           <p className="hint hint-error" role="alert">
             The state list could not be loaded. You can still search by job title and city.
