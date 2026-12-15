@@ -104,7 +104,12 @@ test.beforeAll(async () => {
     select count(*) from public.people q
      where q.has_email and q.title = p.title and q.city = p.city and q.state = p.state
        and (lower(q.last_name), lower(q.first_name), q.id) < (lower(p.last_name), lower(p.first_name), p.id)) >= 25`);
-  await take("globex", sql`not p.on_dnc`);
+  // Someone whose own search fits on one page, so the search has no pager.
+  // With the staff target above, every run pages through both kinds of
+  // results, whatever the seed gave each person.
+  await take("globex", sql`not p.on_dnc and (
+    select count(*) from public.people q
+     where q.has_email and q.title = p.title and q.city = p.city and q.state = p.state) <= 25`);
   await take("cap", sql`not p.on_dnc`);
 });
 
@@ -136,12 +141,16 @@ async function findPerson(page: Page, p: Target, customer = "") {
 /**
  * From the results on screen, pages on with Next until the person's row shows.
  * People get new ids on every seed, so anyone can be on any page.
+ * Results that fit on one page have no pager ("Page X of Y" and Next are not
+ * there), so the page number is only read when the pager is on screen.
  */
 async function pageTo(page: Page, p: Target) {
   const row = page.locator(`tr[data-person-id="${p.id}"]`);
   await expect(page.getByTestId("search-results")).toBeVisible();
   const pageOf = page.getByTestId("page-of");
-  let pageNo = Number((/Page (\d+) of/.exec(await pageOf.innerText()) ?? [])[1] ?? 1);
+  // The pager is part of the results panel, so once the results show, it is
+  // either there or not at all.
+  let pageNo = (await pageOf.count()) === 0 ? 1 : Number((/Page (\d+) of/.exec(await pageOf.innerText()) ?? [])[1] ?? 1);
   for (let tries = 0; tries < 20 && !(await row.isVisible()); tries++) {
     const next = page.getByRole("link", { name: "Next" });
     if ((await next.count()) === 0) break;
@@ -235,6 +244,9 @@ test("a recruiter opens contacts, reopening is free, and the Owner's usage match
 test("a company with no active plan is refused, and nothing is shown", async ({ browser }) => {
   const page = await signedIn(browser, "recruiter@globex.test");
   const row = await findPerson(page, t.globex);
+  // This person's search fits on one page: no pager, and they are found anyway.
+  await expect(page.getByTestId("page-of")).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Result pages" })).toHaveCount(0);
   await row.getByRole("button", { name: `Show contact: ${t.globex.name}` }).click();
   const card = contactRow(page, t.globex);
   await expect(card.getByTestId("contact-refused")).toContainText("No active plan");
@@ -298,6 +310,8 @@ test("staff open for a customer only after picking it, and the customer sees it 
   // the customer stays picked on every page.
   await expect(staff.getByTestId("page-of")).toContainText("Page 1 of");
   row = await pageTo(staff, t.staff);
+  // This person is on page 2 or later, so the helper really paged.
+  await expect(staff.getByTestId("page-of")).not.toContainText("Page 1 of");
   await expect(staff).toHaveURL(new RegExp(`customer=${acme}`));
   await expect(staff.getByTestId("working-for")).toContainText("Acme Corp");
   const usedBefore = await realUsed();
